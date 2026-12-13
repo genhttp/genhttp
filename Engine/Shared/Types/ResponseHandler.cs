@@ -72,7 +72,6 @@ public sealed class ResponseHandler
 
         var length = content.Length;
 
-        // HTTP/1.0 has no chunked coding, so the head announces none and the end of the connection ends the body.
         if (length is null && response.Mode != Connection.Upgrade && version != HttpProtocol.Http10)
         {
             await WriteChunked(content);

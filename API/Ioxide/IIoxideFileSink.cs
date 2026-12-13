@@ -1,3 +1,5 @@
+using GenHTTP.Api.Protocol;
+
 namespace GenHTTP.Api.Ioxide;
 
 /// <summary>
@@ -9,7 +11,7 @@ namespace GenHTTP.Api.Ioxide;
 /// the kernel encrypts on send. Content that serves a file checks the sink for this first, and copies the file
 /// through a buffer of its own otherwise.
 /// </remarks>
-public interface IIoxideFileSink
+public interface IIoxideFileSink : IResponseSink
 {
 
     /// <summary>
