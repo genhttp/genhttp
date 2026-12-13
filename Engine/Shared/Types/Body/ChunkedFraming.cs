@@ -251,11 +251,11 @@ internal sealed class ChunkedFraming : IBodyFraming
 
     private int CopyChunk(ReadOnlySequence<byte> data, SequencePosition end, Span<byte> destination)
     {
+        var length = (int)data.Length;
+
         data.CopyTo(destination);
 
         Reader.AdvanceTo(end);
-
-        var length = (int)data.Length;
 
         _position += length;
 

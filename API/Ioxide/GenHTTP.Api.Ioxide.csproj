@@ -9,7 +9,9 @@
 
     <ItemGroup>
 
-        <PackageReference Include="ioxide" Version="0.15.251" />
+        <ProjectReference Include="..\General\GenHTTP.Api.csproj" />
+        
+        <PackageReference Include="ioxide" Version="0.37.764" />
 
     </ItemGroup>
 

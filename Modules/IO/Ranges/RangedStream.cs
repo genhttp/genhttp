@@ -50,6 +50,8 @@ public sealed class RangedStream : Stream
 
     public override void Flush() => Target.Flush();
 
+    public override Task FlushAsync(CancellationToken cancellationToken) => Target.FlushAsync(cancellationToken);
+
     public override void Write(byte[] buffer, int offset, int count)
     {
         if (Position > End || (Position + count) <= Start)
