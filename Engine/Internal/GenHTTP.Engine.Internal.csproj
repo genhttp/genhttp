@@ -16,9 +16,9 @@
 
         <ProjectReference Include="..\..\Modules\IO\GenHTTP.Modules.IO.csproj" />
 
-        <PackageReference Include="Microsoft.Extensions.ObjectPool" Version="10.0.14" />
+        <PackageReference Include="Microsoft.Extensions.ObjectPool" Version="11.0.1" />
 
-        <PackageReference Include="Glyph11" Version="0.4.0" />
+        <PackageReference Include="Glyph11" Version="0.4.1" />
         
     </ItemGroup>
 
