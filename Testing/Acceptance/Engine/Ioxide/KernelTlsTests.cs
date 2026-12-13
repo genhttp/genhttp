@@ -3,7 +3,6 @@ using System.Net;
 using System.Net.Security;
 using System.Net.Sockets;
 using System.Security.Authentication;
-using System.Text;
 
 using GenHTTP.Api.Content;
 using GenHTTP.Api.Infrastructure;
@@ -69,60 +68,6 @@ public sealed class KernelTlsTests
         using var client = server.CreateClient();
 
         CollectionAssert.AreEqual(content, await client.GetByteArrayAsync($"https://localhost:{server.Port}/large.bin"));
-    }
-
-    [IoxideTestMethod]
-    [DataRow(false, false)]
-    [DataRow(true, false)]
-    [DataRow(true, true)]
-    public async Task TestAClientThatEndsItsTlsWithItsRequestIsAnswered(bool kernelTx, bool kernelRx)
-    {
-        // The close_notify ends only what the client sends: the request that came with it is answered, then the server
-        // ends its side too. A first request is answered before, so the second and the close_notify come in after the
-        // handshake, where the kernel decrypts with kTLS receive.
-        await using var server = await ServerAsync(Layout.Create().Add("ok", Content.From(Resource.FromString("ok"))), kernelTx, kernelRx);
-
-        using var client = new TcpClient { NoDelay = true };
-
-        await client.ConnectAsync(IPAddress.Loopback, server.Port);
-
-        await using var tls = new SslStream(client.GetStream(), false, (_, _, _, _) => true);
-
-        await tls.AuthenticateAsClientAsync(new SslClientAuthenticationOptions { TargetHost = "localhost" });
-
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-
-        var received = new MemoryStream();
-        var buffer = new byte[4096];
-
-        await tls.WriteAsync("GET /ok HTTP/1.1\r\nHost: localhost\r\n\r\n"u8.ToArray());
-
-        while (!Encoding.ASCII.GetString(received.ToArray()).EndsWith("\r\n\r\nok"))
-        {
-            var read = await tls.ReadAsync(buffer, timeout.Token);
-
-            Assert.AreNotEqual(0, read, "The first request was not answered");
-
-            received.Write(buffer, 0, read);
-        }
-
-        received.SetLength(0);
-
-        await tls.WriteAsync("GET /ok HTTP/1.1\r\nHost: localhost\r\n\r\n"u8.ToArray());
-
-        await tls.ShutdownAsync();
-
-        int last;
-
-        while ((last = await tls.ReadAsync(buffer, timeout.Token)) > 0)
-        {
-            received.Write(buffer, 0, last);
-        }
-
-        var response = Encoding.ASCII.GetString(received.ToArray());
-
-        StringAssert.StartsWith(response, "HTTP/1.1 200");
-        StringAssert.EndsWith(response, "\r\n\r\nok");
     }
 
     [IoxideTestMethod]

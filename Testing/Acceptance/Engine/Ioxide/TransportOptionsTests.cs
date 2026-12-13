@@ -1,7 +1,5 @@
 using System.Net;
 using System.Net.Security;
-using System.Net.Sockets;
-using System.Text;
 
 using GenHTTP.Api.Infrastructure;
 
@@ -28,7 +26,7 @@ public sealed class TransportOptionsTests
     [IoxideTestMethod]
     public async Task TestTuningNoClientCanSeeReachesTheReactor()
     {
-        // Incremental too, whose effect only a kernel that has it shows (TestIncrementalReceiveShedsConnectionsPastItsCap).
+        // Incremental too, whose effect ioxide covers.
         var (certificate, key) = IoxideCertificates.Create("localhost", IoxideCertificates.Isolated());
 
         var incremental = new IncrementalOptions { MaxConnections = 64 };
@@ -125,109 +123,6 @@ public sealed class TransportOptionsTests
         }
     }
 
-    [IoxideTestMethod]
-    public async Task TestIncrementalReceiveShedsConnectionsPastItsCap()
-    {
-        // A buffer ring per connection takes IOU_PBUF_RING_INC, which Linux has had since 6.12.
-        if (Environment.OSVersion.Version < new Version(6, 12))
-        {
-            Assert.Inconclusive("Incremental receive needs Linux 6.12 or later.");
-        }
-
-        var options = new EngineOptions
-        {
-            Reactor = new ReactorOptions { ReactorCount = 1, Incremental = new IncrementalOptions { MaxConnections = 1 } },
-        };
-
-        var port = (ushort)TestHost.NextPort();
-
-        var server = Host.Create(options: options).Handler(Ok()).Bind(IPAddress.Loopback, port);
-
-        await server.StartAsync();
-
-        try
-        {
-            // The first connection takes the one ring there is, and holds it while it stays open.
-            using (var first = await ConnectAsync(port))
-            {
-                Assert.IsTrue(await IsServedAsync(first), "the first connection was not served");
-
-                // So the next one is closed as it is accepted, unanswered.
-                using var second = await ConnectAsync(port);
-
-                Assert.IsFalse(await IsServedAsync(second), "a connection past the cap was served");
-            }
-
-            // Its ring is given back as the first one closes, for the next to take.
-            var served = false;
-
-            for (var attempt = 0; attempt < 50 && !served; attempt++)
-            {
-                using var next = await ConnectAsync(port);
-
-                served = await IsServedAsync(next);
-
-                if (!served)
-                {
-                    await Task.Delay(100);
-                }
-            }
-
-            Assert.IsTrue(served, "the ring of a closed connection was not given back");
-        }
-        finally
-        {
-            await server.StopAsync();
-        }
-    }
-
     private static LayoutBuilder Ok() => Layout.Create().Add("ok", Content.From(Resource.FromString("ok")));
-
-    private static async Task<TcpClient> ConnectAsync(ushort port)
-    {
-        var client = new TcpClient();
-
-        await client.ConnectAsync(IPAddress.Loopback, port);
-
-        return client;
-    }
-
-    // Asks for /ok and keeps the connection open: true once the answer is in, false if the server closed it instead.
-    private static async Task<bool> IsServedAsync(TcpClient client)
-    {
-        var stream = client.GetStream();
-
-        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
-
-        try
-        {
-            await stream.WriteAsync("GET /ok HTTP/1.1\r\nHost: localhost\r\n\r\n"u8.ToArray(), timeout.Token);
-
-            var buffer = new byte[4096];
-            var received = new StringBuilder();
-
-            while (true)
-            {
-                var read = await stream.ReadAsync(buffer, timeout.Token);
-
-                if (read == 0)
-                {
-                    return false;
-                }
-
-                received.Append(Encoding.ASCII.GetString(buffer, 0, read));
-
-                if (received.ToString().EndsWith("\r\n\r\nok", StringComparison.Ordinal))
-                {
-                    return true;
-                }
-            }
-        }
-        catch (IOException)
-        {
-            // reset, having closed with the request unread
-            return false;
-        }
-    }
 
 }

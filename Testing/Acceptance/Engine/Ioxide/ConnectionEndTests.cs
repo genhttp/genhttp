@@ -46,6 +46,56 @@ public sealed class ConnectionEndTests
     }
 
     [IoxideTestMethod]
+    public async Task TestAClientThatEndsItsTlsWithItsRequestIsAnswered()
+    {
+        // The close_notify ends only what the client sends: the request that came with it is answered, then the server
+        // ends its side too.
+        await using var server = await ServerAsync(Layout.Create().Add("ok", Content.From(Resource.FromString("ok"))).Build());
+
+        using var client = new TcpClient { NoDelay = true };
+
+        await client.ConnectAsync(IPAddress.Loopback, server.Port);
+
+        await using var tls = new SslStream(client.GetStream(), false, (_, _, _, _) => true);
+
+        await tls.AuthenticateAsClientAsync(new SslClientAuthenticationOptions { TargetHost = "localhost" });
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+
+        var received = new MemoryStream();
+        var buffer = new byte[4096];
+
+        await tls.WriteAsync("GET /ok HTTP/1.1\r\nHost: localhost\r\n\r\n"u8.ToArray());
+
+        while (!Encoding.ASCII.GetString(received.ToArray()).EndsWith("\r\n\r\nok"))
+        {
+            var read = await tls.ReadAsync(buffer, timeout.Token);
+
+            Assert.AreNotEqual(0, read, "The first request was not answered");
+
+            received.Write(buffer, 0, read);
+        }
+
+        received.SetLength(0);
+
+        await tls.WriteAsync("GET /ok HTTP/1.1\r\nHost: localhost\r\n\r\n"u8.ToArray());
+
+        await tls.ShutdownAsync();
+
+        int last;
+
+        while ((last = await tls.ReadAsync(buffer, timeout.Token)) > 0)
+        {
+            received.Write(buffer, 0, last);
+        }
+
+        var response = Encoding.ASCII.GetString(received.ToArray());
+
+        StringAssert.StartsWith(response, "HTTP/1.1 200");
+        StringAssert.EndsWith(response, "\r\n\r\nok");
+    }
+
+    [IoxideTestMethod]
     public async Task TestAResponseThatFailsEndsWithoutACloseNotify()
     {
         await using var server = await ServerAsync(new FailingMidBodyHandler());

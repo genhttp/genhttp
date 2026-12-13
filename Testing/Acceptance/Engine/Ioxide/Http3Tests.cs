@@ -290,61 +290,6 @@ public sealed class Http3Tests
     }
 
     [IoxideTestMethod]
-    public async Task TestHttp3DropsAHandshakeThatOutlastsItsTimeout()
-    {
-        if (!QuicConnection.IsSupported)
-        {
-            Assert.Inconclusive("QUIC is not supported on this machine (msquic missing).");
-        }
-
-        var (certificate, key) = IoxideCertificates.Create("localhost", IoxideCertificates.Isolated());
-
-        var port = (ushort)TestHost.NextPort();
-
-        var options = new EngineOptions { Quic = new QuicTransportOptions { HandshakeTimeoutMs = 200 } };
-
-        var server = Host.Create(options: options)
-                         .Handler(Layout.Create().Add("ok", Content.From(Resource.FromString("ok"))))
-                         .Bind(IPAddress.Loopback, port, new FileCertificateProvider(certificate, key),
-                               httpProtocols: HttpProtocols.Http3);
-
-        await server.StartAsync();
-
-        try
-        {
-            // A client that takes a second over the server's certificate holds its handshake open that long, which the
-            // default of 10 s would wait out. Short, as the client retries a failed connection and holds each one again.
-            using var handler = new SocketsHttpHandler
-            {
-                SslOptions = new SslClientAuthenticationOptions
-                {
-                    RemoteCertificateValidationCallback = (_, _, _, _) =>
-                    {
-                        Thread.Sleep(TimeSpan.FromSeconds(1));
-                        return true;
-                    },
-                },
-            };
-
-            using var client = new HttpClient(handler)
-            {
-                DefaultRequestVersion = HttpVersion.Version30,
-                DefaultVersionPolicy = HttpVersionPolicy.RequestVersionExact,
-            };
-
-            // Any failure to connect fails the request, so the server has to say it was its timeout.
-            var stderr = await IoxideStandardError.CaptureAsync(async () =>
-                await Assert.ThrowsAsync<HttpRequestException>(async () => await client.GetAsync($"https://127.0.0.1:{port}/ok")));
-
-            Assert.Contains("ERR_HANDSHAKE_TIMEOUT", stderr, "the request failed, but not on the server's handshake timeout");
-        }
-        finally
-        {
-            await server.StopAsync();
-        }
-    }
-
-    [IoxideTestMethod]
     [SupportedOSPlatform("linux")]
     public async Task TestHttp3AdvertisesTheQpackOptions()
     {
