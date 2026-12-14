@@ -14,5 +14,11 @@ public static class Engines
         var engine = Environment.GetEnvironmentVariable("TEST_ENGINE");
         return OperatingSystem.IsLinux() && (engine == null || engine.Equals("Ioxide", StringComparison.OrdinalIgnoreCase));
     }
+
+    public static bool BoringEnabled()
+    {
+        var engine = Environment.GetEnvironmentVariable("TEST_ENGINE");
+        return OperatingSystem.IsLinux() && (engine == null || engine.Equals("Boring", StringComparison.OrdinalIgnoreCase));
+    }
     
 }

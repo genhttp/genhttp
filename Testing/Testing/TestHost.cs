@@ -133,6 +133,11 @@ public class TestHost : IAsyncDisposable
             return Engine.Ioxide.Host.Create();
         }
 
+        if (serverEngine == ServerEngine.Boring)
+        {
+            return Engine.Boring.Host.Create();
+        }
+
         throw new NotSupportedException();
     }
 

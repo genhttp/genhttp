@@ -1,0 +1,37 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+
+    <Description>GenHTTP server engine on Boring, an epoll engine for Linux whose reactors only wait and accept while every request runs on the .NET thread pool.</Description>
+    <PackageTags>GenHTTP HTTP Embedded Webserver Server Library C# Engine Boring epoll Linux</PackageTags>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+
+  </PropertyGroup>
+
+  <ItemGroup>
+
+    <ProjectReference Include="..\..\API\General\GenHTTP.Api.csproj" />
+
+    <ProjectReference Include="..\Shared\GenHTTP.Engine.Shared.csproj" />
+
+    <ProjectReference Include="..\..\Modules\IO\GenHTTP.Modules.IO.csproj" />
+
+    <PackageReference Include="Boring" Version="0.1.0" />
+
+    <PackageReference Include="Glyph11" Version="0.4.1" />
+
+    <PackageReference Include="Microsoft.Extensions.ObjectPool" Version="11.0.1" />
+
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="GenHTTP.Testing.Acceptance" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="" />
+  </ItemGroup>
+
+</Project>
