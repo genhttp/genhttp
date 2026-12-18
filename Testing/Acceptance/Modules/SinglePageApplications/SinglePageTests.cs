@@ -99,6 +99,72 @@ public sealed class SinglePageTests
         Chain.Works(app);
     }
 
+    [TestMethod]
+    [MultiEngineTest]
+    public async Task TestDirectoryServesIndexAndFiles(ServerEngine engine)
+    {
+        var root = CreateRoot();
+
+        await File.WriteAllTextAsync(Path.Combine(root, "index.html"), "This is the index!");
+        await File.WriteAllTextAsync(Path.Combine(root, "some.txt"), "This is some text file :)");
+
+        await using var runner = await TestHost.RunAsync(SinglePageApplication.From(root), engine: engine);
+
+        using var index = await runner.GetResponseAsync("/");
+
+        await index.AssertStatusAsync(HttpStatusCode.OK);
+        Assert.AreEqual("text/html", index.GetContentHeader("Content-Type"));
+        Assert.AreEqual("This is the index!", await index.GetContentAsync());
+
+        using var file = await runner.GetResponseAsync("/some.txt");
+
+        await file.AssertStatusAsync(HttpStatusCode.OK);
+        Assert.AreEqual("text/plain", file.GetContentHeader("Content-Type"));
+        Assert.AreEqual("This is some text file :)", await file.GetContentAsync());
+    }
+
+    [TestMethod]
+    [MultiEngineTest]
+    public async Task TestDirectoryServesIndexWithRouting(ServerEngine engine)
+    {
+        var root = CreateRoot();
+
+        await File.WriteAllTextAsync(Path.Combine(root, "index.html"), "This is the index!");
+
+        var spa = SinglePageApplication.From(root)
+                                       .ServerSideRouting();
+
+        await using var runner = await TestHost.RunAsync(spa, engine: engine);
+
+        using var route = await runner.GetResponseAsync("/users/42");
+
+        await route.AssertStatusAsync(HttpStatusCode.OK);
+        Assert.AreEqual("This is the index!", await route.GetContentAsync());
+    }
+
+    [TestMethod]
+    [MultiEngineTest]
+    public async Task TestDirectoryNoFile(ServerEngine engine)
+    {
+        var root = CreateRoot();
+
+        await File.WriteAllTextAsync(Path.Combine(root, "index.html"), "This is the index!");
+
+        await using var runner = await TestHost.RunAsync(SinglePageApplication.From(root), engine: engine);
+
+        using var response = await runner.GetResponseAsync("/nope.txt");
+
+        await response.AssertStatusAsync(HttpStatusCode.NotFound);
+    }
+
+    [TestMethod]
+    public void TestDirectoryConcernChaining()
+    {
+        var app = SinglePageApplication.From(new DirectoryInfo(CreateRoot()));
+
+        Chain.Works(app);
+    }
+
     private static string CreateRoot()
     {
         var tempDirectory = Path.Combine(Path.GetTempPath(), Path.GetRandomFileName());
