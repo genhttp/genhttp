@@ -11,6 +11,11 @@ namespace GenHTTP.Engine.Ioxide.Protocol.Sinks;
 // waits for a pipe only that same thread completes.
 internal sealed class Http1WriterStream(IBufferWriter<byte> sink, PipeWriter flush) : Stream
 {
+    // What WriteAsync lets pile up before it flushes: ioxide's default write slab.
+    private const int FlushThreshold = 16 * 1024;
+
+    private long _unflushed;
+
     public override bool CanRead => false;
 
     public override bool CanSeek => false;
@@ -32,6 +37,7 @@ internal sealed class Http1WriterStream(IBufferWriter<byte> sink, PipeWriter flu
         var destination = sink.GetSpan(buffer.Length);
         buffer.CopyTo(destination);
         sink.Advance(buffer.Length);
+        _unflushed += buffer.Length;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -45,22 +51,20 @@ internal sealed class Http1WriterStream(IBufferWriter<byte> sink, PipeWriter flu
         var span = sink.GetSpan(1);
         span[0] = value;
         sink.Advance(1);
+        _unflushed++;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    // Already synchronous: the write is a copy, so there is nothing to await.
+    // The array overload, over the memory one.
     public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
-    {
-        Write(buffer.AsSpan(offset, count));
-        return Task.CompletedTask;
-    }
+        => WriteAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
-    // The memory overload, likewise finishing before it returns.
+    // Copies as Write does, and flushes once enough has piled up, so a body written this way is streamed.
     public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
     {
         Write(buffer.Span);
-        return ValueTask.CompletedTask;
+        return _unflushed < FlushThreshold ? ValueTask.CompletedTask : new(FlushAsync(cancellationToken));
     }
 
     // No-op on purpose: a sync flush would block the reactor thread on a pipe only that
@@ -73,6 +77,8 @@ internal sealed class Http1WriterStream(IBufferWriter<byte> sink, PipeWriter flu
     // long download) stops instead of producing for nobody forever.
     public override async Task FlushAsync(CancellationToken cancellationToken)
     {
+        _unflushed = 0;
+
         if ((await flush.FlushAsync(cancellationToken)).IsCompleted)
         {
             throw new ConnectionClosedException();

@@ -65,7 +65,7 @@ internal sealed class IoxideAssetContent(StaticAssets assets, string path, long 
         {
             var n = (int)Math.Min(len - sent, piece);
             WriteChunk(sink.Writer, data + (nint)sent, n);
-            await sink.Stream.FlushAsync();
+            await sink.FlushAsync();
             sent += n;
         }
     }

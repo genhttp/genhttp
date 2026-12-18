@@ -1,4 +1,5 @@
 using System.Buffers;
+using GenHTTP.Api.Infrastructure;
 using GenHTTP.Api.Protocol;
 using GenHTTP.Modules.IO.Streaming;
 
@@ -13,6 +14,14 @@ internal sealed class ChunkedSink(IClientContext context) : IResponseSink
     public IBufferWriter<byte> Writer => _writer;
 
     public Stream Stream => _stream ??= new WritingStream(_writer, context.Writer, context.Stream);
+
+    public async ValueTask FlushAsync(CancellationToken cancellationToken = default)
+    {
+        if ((await context.Writer.FlushAsync(cancellationToken)).IsCompleted)
+        {
+            throw new ConnectionClosedException();
+        }
+    }
 
     public void Apply()
     {

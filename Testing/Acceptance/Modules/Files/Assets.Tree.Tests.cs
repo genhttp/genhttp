@@ -91,6 +91,25 @@ public sealed class AssetsTreeTests
     }
 
     [TestMethod]
+    [MultiEngineTest]
+    public async Task TestLargeFileDownload(ServerEngine engine)
+    {
+        var directory = Directory.CreateTempSubdirectory();
+
+        var content = new byte[1024 * 1024];
+        new Random(42).NextBytes(content);
+
+        await File.WriteAllBytesAsync(Path.Combine(directory.FullName, "large.bin"), content);
+
+        await using var runner = await TestHost.RunAsync(Assets.From(ResourceTree.FromDirectory(directory)), engine: engine);
+
+        using var response = await runner.GetResponseAsync("/large.bin");
+
+        await response.AssertStatusAsync(HttpStatusCode.OK);
+        CollectionAssert.AreEqual(content, await response.Content.ReadAsByteArrayAsync());
+    }
+
+    [TestMethod]
     public void TestChaining() => Chain.Works(Assets.From(ResourceTree.FromDirectory("./")));
 
 }

@@ -1,7 +1,9 @@
 ﻿using System.Net;
 using GenHTTP.Api.Infrastructure;
+using GenHTTP.Api.Protocol;
 using GenHTTP.Modules.Files;
 using GenHTTP.Modules.IO;
+using GenHTTP.Testing.Acceptance.Utilities;
 
 namespace GenHTTP.Testing.Acceptance.Modules.IO;
 
@@ -160,6 +162,27 @@ public class RangeTests
         using var response = await runner.GetResponseAsync();
 
         Assert.AreEqual("bytes", response.GetHeader("Accept-Ranges"));
+    }
+
+    /// <summary>
+    /// As a client, I want to receive the beginning of a requested range
+    /// before the server has read the content to the end.
+    /// </summary>
+    [TestMethod]
+    [MultiEngineTest]
+    public async Task TestRangeIsSentWhileItIsRead(ServerEngine engine)
+    {
+        using var source = new GatedStream("0123"u8.ToArray(), "456789"u8.ToArray());
+
+        var handler = Handler.From(r => r.Respond().Content(source, ContentType.TextPlain, knownLength: 10).Build())
+                             .AddRangeSupport();
+
+        await using var runner = await TestHost.RunAsync(handler, defaults: false, engine: engine);
+
+        var request = runner.GetRequest();
+        request.Headers.Add("Range", "bytes=2-");
+
+        CollectionAssert.AreEqual("23456789"u8.ToArray(), await source.ReceiveAsync(request));
     }
 
     private static async Task<HttpResponseMessage> GetResponse(ServerEngine engine, string? requestedRange, HttpMethod? method = null)
