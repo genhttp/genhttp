@@ -30,12 +30,16 @@ public sealed class SinglePageProvider : IHandler
 
     #region Initialization
 
-    public SinglePageProvider(IResourceTree tree, bool serverSideRouting)
+    public SinglePageProvider(IResourceTree tree, bool serverSideRouting) : this(tree, Assets.From(tree).Build(), serverSideRouting)
+    {
+
+    }
+
+    internal SinglePageProvider(IResourceTree tree, IHandler resources, bool serverSideRouting)
     {
         Tree = tree;
+        Resources = resources;
         ServerSideRouting = serverSideRouting;
-
-        Resources = Assets.From(tree).Build();
     }
 
     #endregion
