@@ -44,6 +44,8 @@ public sealed class RangedStream : Stream
 
     public override long Position { get; set; }
 
+    internal long Written { get; private set; }
+
     #endregion
 
     #region Functionality
@@ -52,23 +54,44 @@ public sealed class RangedStream : Stream
 
     public override Task FlushAsync(CancellationToken cancellationToken) => Target.FlushAsync(cancellationToken);
 
-    public override void Write(byte[] buffer, int offset, int count)
+    public override void Write(byte[] buffer, int offset, int count) => Write(buffer.AsSpan(offset, count));
+
+    public override void Write(ReadOnlySpan<byte> buffer)
     {
-        if (Position > End || (Position + count) <= Start)
+        var (offset, count) = Select(buffer.Length);
+
+        if (count > 0)
         {
-            Position += count;
-            return;
+            Target.Write(buffer.Slice(offset, count));
         }
+    }
 
-        var writeStart = Math.Max(Position, Start);
-        var writeEnd = Math.Min(Position + count - 1, End);
+    public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+    {
+        var (offset, count) = Select(buffer.Length);
 
-        var actualOffset = offset + (writeStart - Position);
-        var actualCount = writeEnd - writeStart + 1;
+        return count > 0 ? Target.WriteAsync(buffer.Slice(offset, count), cancellationToken) : ValueTask.CompletedTask;
+    }
 
-        Target.Write(buffer, (int)actualOffset, (int)actualCount);
+    private (int Offset, int Count) Select(int count)
+    {
+        var position = Position;
 
         Position += count;
+
+        if (position > End || (position + count) <= Start)
+        {
+            return (0, 0);
+        }
+
+        var writeStart = Math.Max(position, Start);
+        var writeEnd = Math.Min(position + count - 1, End);
+
+        var actualCount = writeEnd - writeStart + 1;
+
+        Written += actualCount;
+
+        return ((int)(writeStart - position), (int)actualCount);
     }
 
     public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();

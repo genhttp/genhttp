@@ -14,6 +14,8 @@ public sealed class WritingStream : Stream
     
     private readonly PipeWriter _flusher;
 
+    private long _unflushed;
+
     #region Get-/Setters
     
     public override bool CanRead => _baseStream.CanRead;
@@ -82,6 +84,8 @@ public sealed class WritingStream : Stream
         buffer.CopyTo(destination);
 
         _writer.Advance(buffer.Length);
+
+        _unflushed += buffer.Length;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -92,22 +96,20 @@ public sealed class WritingStream : Stream
         span[0] = value;
 
         _writer.Advance(1);
+
+        _unflushed++;
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public override Task WriteAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken)
-    {
-        Write(buffer, offset, count);
-
-        return Task.CompletedTask;
-    }
+        => WriteAsync(buffer.AsMemory(offset, count), cancellationToken).AsTask();
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
     {
         Write(buffer.Span);
 
-        return ValueTask.CompletedTask;
+        return _unflushed < BufferSize.Write ? ValueTask.CompletedTask : new(FlushAsync(cancellationToken));
     }
     
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -119,6 +121,8 @@ public sealed class WritingStream : Stream
     // until a write fails (a server-sent event source) stops instead of writing for nobody.
     public override async Task FlushAsync(CancellationToken cancellationToken)
     {
+        _unflushed = 0;
+
         if ((await _flusher.FlushAsync(cancellationToken)).IsCompleted)
         {
             throw new ConnectionClosedException();

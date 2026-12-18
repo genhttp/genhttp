@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.IO.Pipelines;
 
+using GenHTTP.Api.Infrastructure;
 using GenHTTP.Api.Protocol;
 
 namespace GenHTTP.Engine.Ioxide.Protocol.Sinks;
@@ -14,4 +15,12 @@ internal sealed class Http1Sink(PipeWriter writer) : IResponseSink
     public IBufferWriter<byte> Writer => writer;
 
     public Stream Stream => _stream ??= new Http1WriterStream(writer, writer);
+
+    public async ValueTask FlushAsync(CancellationToken cancellationToken = default)
+    {
+        if ((await writer.FlushAsync(cancellationToken)).IsCompleted)
+        {
+            throw new ConnectionClosedException();
+        }
+    }
 }

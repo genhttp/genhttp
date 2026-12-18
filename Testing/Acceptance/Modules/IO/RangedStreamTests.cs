@@ -88,6 +88,19 @@ public class RangedStreamTests
     }
 
     [TestMethod]
+    public async Task TestAsyncWritesAcrossRange()
+    {
+        using var target = new MemoryStream();
+
+        await using var stream = new RangedStream(target, 3, 6);
+
+        await stream.WriteAsync("01234"u8.ToArray());
+        await stream.WriteAsync("56789"u8.ToArray());
+
+        Assert.AreEqual("3456", Encoding.ASCII.GetString(target.ToArray()));
+    }
+
+    [TestMethod]
     public void TestBasics()
     {
         using var stream = new RangedStream(new MemoryStream(), 0, 10);

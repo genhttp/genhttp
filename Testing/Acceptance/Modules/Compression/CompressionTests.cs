@@ -399,6 +399,47 @@ public sealed class CompressionTests
     }
 
     /// <summary>
+    /// As a client, I want to receive the beginning of a compressed stream
+    /// before the server has read it to the end.
+    /// </summary>
+    [TestMethod]
+    [MultiEngineTest]
+    public Task TestBrotliIsSentWhileItIsRead(ServerEngine engine) => TestSentWhileItIsReadAsync(engine, "br", s => new BrotliStream(s, CompressionMode.Decompress));
+
+    [TestMethod]
+    [MultiEngineTest]
+    public Task TestGzipIsSentWhileItIsRead(ServerEngine engine) => TestSentWhileItIsReadAsync(engine, "gzip", s => new GZipStream(s, CompressionMode.Decompress));
+
+#if NET11_0_OR_GREATER
+    [TestMethod]
+    [MultiEngineTest]
+    public Task TestZstdIsSentWhileItIsRead(ServerEngine engine) => TestSentWhileItIsReadAsync(engine, "zstd", s => new ZstandardStream(s, CompressionMode.Decompress));
+#endif
+
+    private static async Task TestSentWhileItIsReadAsync(ServerEngine engine, string algorithm, Func<Stream, Stream> decompress)
+    {
+        // compressors hold input back until they have enough, so the first part is large and incompressible
+        var first = new byte[1024 * 1024];
+        new Random(42).NextBytes(first);
+
+        using var source = new GatedStream(first, "rest"u8.ToArray());
+
+        var handler = Handler.From(r => r.Respond().Content(source, ContentType.TextPlain).Build());
+
+        await using var runner = await TestHost.RunAsync(handler, engine: engine);
+
+        var request = runner.GetRequest();
+        request.Headers.Add("Accept-Encoding", algorithm);
+
+        await using var decompressed = decompress(new MemoryStream(await source.ReceiveAsync(request)));
+
+        using var result = new MemoryStream();
+        await decompressed.CopyToAsync(result);
+
+        CollectionAssert.AreEqual(first.Concat("rest"u8.ToArray()).ToArray(), result.ToArray());
+    }
+
+    /// <summary>
     /// Helper class to create content with unknown length (null)
     /// </summary>
     private class UnknownLengthContent : IResponseContent

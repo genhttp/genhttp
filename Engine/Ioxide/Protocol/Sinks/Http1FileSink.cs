@@ -28,6 +28,14 @@ internal sealed class Http1FileSink(PipeWriter writer, IoConnection connection, 
 
     public Stream Stream => _stream ??= new Http1WriterStream(writer, writer);
 
+    public async ValueTask FlushAsync(CancellationToken cancellationToken = default)
+    {
+        if ((await writer.FlushAsync(cancellationToken)).IsCompleted)
+        {
+            throw new ConnectionClosedException();
+        }
+    }
+
     public async ValueTask WriteFileAsync(int fd, long offset, long length)
     {
         var end = offset + length;

@@ -10,7 +10,7 @@ public sealed class GzipAlgorithm : ICompressionAlgorithm
 {
     private static readonly AlgorithmName CachedName = new("gzip");
 
-    private static readonly SinkFactories Factories = new(level => sink => new StreamCompressingSink(new GZipStream(sink.Stream, level, leaveOpen: false)));
+    private static readonly SinkFactories Factories = new(level => sink => new StreamCompressingSink(sink, new GZipStream(sink.Stream, level, leaveOpen: false)));
 
     public AlgorithmName Name => CachedName;
 

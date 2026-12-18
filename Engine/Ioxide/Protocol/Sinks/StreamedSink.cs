@@ -26,6 +26,14 @@ internal sealed class StreamedSink : IResponseSink
 
     public Stream Stream => _stream ??= new FlushingStream(_writer, _flush);
 
+    public async ValueTask FlushAsync(CancellationToken cancellationToken = default)
+    {
+        if ((await _flush()).IsCompleted)
+        {
+            throw new ConnectionClosedException();
+        }
+    }
+
     /// <summary>A write-only stream over the frame buffer that paces itself with flushes.</summary>
     private sealed class FlushingStream : Stream
     {

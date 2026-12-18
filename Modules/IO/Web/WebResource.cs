@@ -88,7 +88,7 @@ public sealed class WebResource : IResource
     {
         await using var stream = await GetContentAsync();
 
-        await stream.CopyPooledAsync(sink.Stream, 8192);
+        await stream.WriteAsync(sink);
     }
 
     private void UpdateFields(HttpResponseMessage response)

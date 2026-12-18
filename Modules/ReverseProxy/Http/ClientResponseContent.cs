@@ -62,14 +62,12 @@ internal sealed class ClientResponseContent(HttpResponseMessage message) : IResp
 
     public ValueTask<ulong?> CalculateChecksumAsync() => new();
 
-    public async ValueTask WriteAsync(Stream target, uint bufferSize)
+    public async ValueTask WriteAsync(IResponseSink sink)
     {
         await using var source = await Message.Content.ReadAsStreamAsync();
 
-        await source.CopyPooledAsync(target, bufferSize);
+        await source.WriteAsync(sink);
     }
-
-    public ValueTask WriteAsync(IResponseSink sink) => WriteAsync(sink.Stream, 8192);
 
     #endregion
 
