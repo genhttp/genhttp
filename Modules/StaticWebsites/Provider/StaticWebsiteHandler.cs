@@ -23,12 +23,15 @@ public sealed class StaticWebsiteHandler : IHandler
 
     #region Initialization
 
-    public StaticWebsiteHandler(IResourceTree tree)
+    public StaticWebsiteHandler(IResourceTree tree) : this(tree, Assets.From(tree).Build())
+    {
+
+    }
+
+    internal StaticWebsiteHandler(IResourceTree tree, IHandler resources)
     {
         Tree = tree;
-
-        Resources = Assets.From(tree)
-                          .Build();
+        Resources = resources;
     }
 
     #endregion
