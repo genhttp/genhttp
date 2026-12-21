@@ -27,13 +27,8 @@ internal sealed class Http1ChunkedSink : IResponseSink
 
     public Stream Stream => _stream ??= new Http1WriterStream(_chunked, _writer);
 
-    public async ValueTask FlushAsync(CancellationToken cancellationToken = default)
-    {
-        if ((await _writer.FlushAsync(cancellationToken)).IsCompleted)
-        {
-            throw new ConnectionClosedException();
-        }
-    }
+    public ValueTask FlushAsync(CancellationToken cancellationToken = default)
+        => _writer.FlushOrThrowAsync(cancellationToken);
 
     // Closes the chunked body once the content is written.
     public void Finish() => _chunked.Finish();

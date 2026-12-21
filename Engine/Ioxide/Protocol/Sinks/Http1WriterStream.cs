@@ -75,14 +75,11 @@ internal sealed class Http1WriterStream(IBufferWriter<byte> sink, PipeWriter flu
     // went away as a completed flush, never as an exception. A Stream has no other way to say so
     // than to throw - so a writer that loops until a write fails (a server-sent event source, a
     // long download) stops instead of producing for nobody forever.
-    public override async Task FlushAsync(CancellationToken cancellationToken)
+    public override Task FlushAsync(CancellationToken cancellationToken)
     {
         _unflushed = 0;
 
-        if ((await flush.FlushAsync(cancellationToken)).IsCompleted)
-        {
-            throw new ConnectionClosedException();
-        }
+        return flush.FlushOrThrowAsync(cancellationToken).AsTask();
     }
 
     // Write-only, so reading is a mistake worth reporting.

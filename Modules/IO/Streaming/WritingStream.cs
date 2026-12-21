@@ -119,14 +119,11 @@ public sealed class WritingStream : Stream
     // A pipe reports a reader that went away - the peer closed the connection - as a completed
     // flush, not as an exception. A stream can only say so by throwing, so a writer that loops
     // until a write fails (a server-sent event source) stops instead of writing for nobody.
-    public override async Task FlushAsync(CancellationToken cancellationToken)
+    public override Task FlushAsync(CancellationToken cancellationToken)
     {
         _unflushed = 0;
 
-        if ((await _flusher.FlushAsync(cancellationToken)).IsCompleted)
-        {
-            throw new ConnectionClosedException();
-        }
+        return _flusher.FlushOrThrowAsync(cancellationToken).AsTask();
     }
 
     [MethodImpl(MethodImplOptions.AggressiveInlining)]

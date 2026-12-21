@@ -16,13 +16,8 @@ internal sealed class ResponseSink(IClientContext context) : IResponseSink
 
     public Stream Stream => _stream ??= new WritingStream(context.Writer, context.Stream);
 
-    public async ValueTask FlushAsync(CancellationToken cancellationToken = default)
-    {
-        if ((await context.Writer.FlushAsync(cancellationToken)).IsCompleted)
-        {
-            throw new ConnectionClosedException();
-        }
-    }
+    public ValueTask FlushAsync(CancellationToken cancellationToken = default)
+        => context.Writer.FlushOrThrowAsync(cancellationToken);
 
     public void Apply() => _stream = null;
 
