@@ -51,6 +51,9 @@ public sealed class WebserviceTests
         [ResourceMethod(Method.Post, "entity")]
         public TestEntity Entity(TestEntity entity) => entity;
 
+        [ResourceMethod(Method.Query, "entity")]
+        public List<TestEntity> FindEntities(TestEntity filter) => [filter];
+
         [ResourceMethod(Method.Get, "entity-result")]
         public Task<Result<TestEntity>> EntityResultAsync()
             => Task.FromResult(new Result<TestEntity>(new() { Id = 12}).Status(ResponseStatus.Created));
@@ -197,6 +200,13 @@ public sealed class WebserviceTests
     {
         const string entity = "{\"id\":42,\"nullable\":123.456}";
         await WithResponse(engine, mode, "entity", HttpMethod.Post, entity, null, null, async r => Assert.AreEqual(entity, await r.GetContentAsync()));
+    }
+
+    [TestMethod]
+    [MultiEngineFrameworkTest]
+    public async Task TestQueryEntities(ServerEngine engine, ExecutionMode mode)
+    {
+        await WithResponse(engine, mode, "entity", HttpMethod.Query, "{\"id\":42}", null, null, async r => Assert.AreEqual("[{\"id\":42}]", await r.GetContentAsync()));
     }
 
     [TestMethod]

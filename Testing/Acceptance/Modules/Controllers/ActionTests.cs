@@ -45,6 +45,9 @@ public sealed class ActionTests
         [ControllerAction(Method.Post)]
         public IHandlerBuilder Action(Model data) => Content.From(Resource.FromString(data.Field ?? "no content"));
 
+        [ControllerAction(Method.Query)]
+        public string Search(Model filter) => $"Searching for '{filter.Field}'";
+
         public IHandlerBuilder HypenCAsing99() => Content.From(Resource.FromString("OK"));
 
         public void Void() { }
@@ -107,6 +110,22 @@ public sealed class ActionTests
 
         await response.AssertStatusAsync(HttpStatusCode.OK);
         Assert.AreEqual("FieldData", await response.GetContentAsync());
+    }
+
+    [TestMethod]
+    [MultiEngineFrameworkTest]
+    public async Task TestQueryAction(ServerEngine engine, ExecutionMode mode)
+    {
+        await using var runner = await GetRunnerAsync(engine, mode);
+
+        var request = runner.GetRequest("/t/search/", HttpMethod.Query);
+
+        request.Content = new StringContent("{ \"field\": \"FieldData\" }", null, "application/json");
+
+        using var response = await runner.GetResponseAsync(request);
+
+        await response.AssertStatusAsync(HttpStatusCode.OK);
+        Assert.AreEqual("Searching for 'FieldData'", await response.GetContentAsync());
     }
 
     [TestMethod]

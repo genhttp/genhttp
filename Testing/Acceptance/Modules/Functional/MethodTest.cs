@@ -22,7 +22,7 @@ public class MethodTest
 
         foreach (var method in new[]
                  {
-                     HttpMethod.Post, HttpMethod.Put
+                     HttpMethod.Post, HttpMethod.Put, HttpMethod.Query
                  })
         {
             var request = host.GetRequest(method: method);
@@ -36,6 +36,28 @@ public class MethodTest
 
             Assert.AreEqual("2", await response.GetContentAsync());
         }
+    }
+
+    [TestMethod]
+    [MultiEngineFrameworkTest]
+    public async Task TestQuery(ServerEngine engine, ExecutionMode mode)
+    {
+        var app = Inline.Create()
+                        .Query((List<int> filter) => filter.Where(n => n > 1).Sum())
+                        .ExecutionMode(mode);
+
+        await using var host = await TestHost.RunAsync(app, engine: engine);
+
+        var request = host.GetRequest(method: HttpMethod.Query);
+
+        request.Content = new StringContent("[ 1, 2, 3 ]");
+        request.Content.Headers.ContentType = MediaTypeHeaderValue.Parse("application/json");
+
+        using var response = await host.GetResponseAsync(request);
+
+        await response.AssertStatusAsync(HttpStatusCode.OK);
+
+        Assert.AreEqual("5", await response.GetContentAsync());
     }
 
     [TestMethod]

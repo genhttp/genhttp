@@ -64,6 +64,26 @@ public class DiscoveryTests
         Assert.IsTrue(operations?.ContainsKey(HttpMethod.Put));
     }
 
+    [TestMethod]
+    [MultiEngineTest]
+    public async Task TestQueryOperationsKeepDocumentValid(ServerEngine engine)
+    {
+        var api = Inline.Create()
+                        .Get("/books", () => new List<string> { "1984" })
+                        .Query("/books", (List<string> titles) => titles)
+                        .Query("/search", (List<string> titles) => titles)
+                        .Add(ApiDescription.Create());
+
+        var doc = (await api.GetOpenApiAsync(engine)).Document!;
+
+        var operations = doc.Paths["/books"].Operations;
+
+        Assert.AreEqual(1, operations?.Count ?? 0);
+        Assert.IsTrue(operations?.ContainsKey(HttpMethod.Get));
+
+        Assert.IsFalse(doc.Paths.ContainsKey("/search"));
+    }
+
     #region Supporting data structures
 
     public class CustomExplorer : IApiExplorer
