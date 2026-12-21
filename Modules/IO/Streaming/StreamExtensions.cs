@@ -1,5 +1,6 @@
 ﻿using System.Buffers;
 
+using GenHTTP.Api.Infrastructure;
 using GenHTTP.Api.Protocol;
 
 namespace GenHTTP.Modules.IO.Streaming;
@@ -94,8 +95,9 @@ public static class StreamExtensions
 
     /// <summary>
     /// Copies the stream from its current position to the given sink,
-    /// flushing after every chunk so that a large body is not held in
-    /// memory and a slow source is sent as it is read.
+    /// flushing once about one write buffer (<see cref="BufferSize.Write"/>)
+    /// has been written so that a large body is not held in memory, and whenever the stream has no
+    /// more data ready so that a slow source is sent as it is read.
     /// </summary>
     /// <param name="stream">The stream to be copied</param>
     /// <param name="target">The sink to write the stream to</param>
@@ -107,6 +109,8 @@ public static class StreamExtensions
     public static async ValueTask WriteAsync(this Stream stream, IResponseSink target, CancellationToken cancellationToken = default)
     {
         var writer = target.Writer;
+
+        var unflushed = 0;
 
         while (true)
         {
@@ -126,7 +130,14 @@ public static class StreamExtensions
                 return;
             }
 
-            await target.FlushAsync(cancellationToken);
+            unflushed += read;
+
+            if (unflushed >= ResponseSinkExtensions.FlushThreshold || read < memory.Length)
+            {
+                await target.FlushAsync(cancellationToken);
+
+                unflushed = 0;
+            }
         }
     }
 

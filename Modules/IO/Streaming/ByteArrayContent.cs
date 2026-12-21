@@ -1,5 +1,3 @@
-using System.Buffers;
-
 using GenHTTP.Api.Protocol;
 
 using GenHTTP.Modules.IO.Pooling;
@@ -75,11 +73,7 @@ public sealed class ByteArrayContent : PooledContent<ByteArrayContent>, IRespons
 
     public ValueTask<ulong?> CalculateChecksumAsync() => (_checksumProvider != null) ? _checksumProvider() : new(CalculateChecksum(_content));
 
-    public ValueTask WriteAsync(IResponseSink sink)
-    {
-        sink.Writer.Write(_content);
-        return default;
-    }
+    public ValueTask WriteAsync(IResponseSink sink) => sink.WriteAsync(_content);
 
     protected override void Reset()
     {
