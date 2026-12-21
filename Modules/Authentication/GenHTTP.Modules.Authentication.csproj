@@ -9,6 +9,7 @@
     </PropertyGroup>
 
     <ItemGroup>
+        <PackageReference Include="Microsoft.CodeAnalysis.Analyzers" Version="5.13.0" />
 
         <ProjectReference Include="..\..\API\General\GenHTTP.Api.csproj" />
 
