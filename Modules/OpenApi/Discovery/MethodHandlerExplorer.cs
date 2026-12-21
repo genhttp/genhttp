@@ -31,6 +31,13 @@ public sealed partial class MethodHandlerExplorer : IApiExplorer
     {
         if (handler is MethodHandler methodHandler)
         {
+            var requestMethods = GetDocumentedMethods(methodHandler.Operation);
+
+            if (requestMethods.Count == 0)
+            {
+                return ValueTask.CompletedTask;
+            }
+
             var tag = GetTag(methodHandler.Operation);
 
             if (tag != null)
@@ -42,13 +49,8 @@ public sealed partial class MethodHandlerExplorer : IApiExplorer
 
             var method = methodHandler.Operation.Method;
 
-            foreach (var requestMethod in methodHandler.Operation.Configuration.SupportedMethods)
+            foreach (var requestMethod in requestMethods)
             {
-                if (requestMethod == RequestMethod.Head && methodHandler.Operation.Configuration.SupportedMethods.Count > 1)
-                {
-                    continue;
-                }
-
                 var shared = new SharedDocumentation(GetInterceptorDocumentation(methodHandler.Operation, requestMethod), documentation.GetDocumentation(requestMethod));
 
                 var operation = new OpenApiOperation
@@ -143,6 +145,31 @@ public sealed partial class MethodHandlerExplorer : IApiExplorer
         }
 
         return ValueTask.CompletedTask;
+    }
+
+    private static List<RequestMethod> GetDocumentedMethods(Operation operation)
+    {
+        var supported = operation.Configuration.SupportedMethods;
+
+        var result = new List<RequestMethod>(supported.Count);
+
+        foreach (var requestMethod in supported)
+        {
+            if (requestMethod == RequestMethod.Head && supported.Count > 1)
+            {
+                continue;
+            }
+
+            // QUERY operations have been added with OpenAPI 3.2, but NSwag writes 3.0 documents
+            if (requestMethod == RequestMethod.Query)
+            {
+                continue;
+            }
+
+            result.Add(requestMethod);
+        }
+
+        return result;
     }
 
     private static OpenApiParameterKind MapArgumentType(OperationArgumentSource source) => source switch

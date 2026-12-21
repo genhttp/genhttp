@@ -19,6 +19,11 @@ public enum Method
 
     Trace,
 
-    Patch
+    Patch,
+
+    /// <summary>
+    /// A safe and idempotent request that carries its query in the request body.
+    /// </summary>
+    Query
 
 }

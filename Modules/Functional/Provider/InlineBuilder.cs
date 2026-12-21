@@ -21,6 +21,7 @@ public sealed class InlineBuilder : IReflectionFrameworkBuilder<InlineBuilder>
         RequestMethod.Patch,
         RequestMethod.Post,
         RequestMethod.Put,
+        RequestMethod.Query,
         RequestMethod.Trace
     ];
 
@@ -152,6 +153,28 @@ public sealed class InlineBuilder : IReflectionFrameworkBuilder<InlineBuilder>
     /// </summary>
     /// <param name="path">The path of the request to handle (e.g. "/my-method")</param>
     public InlineBuilder Delete(string path, Delegate function) => On(function, [RequestMethod.Delete], path);
+
+    /// <summary>
+    /// Adds a route for a QUERY request to the root of the handler.
+    /// </summary>
+    /// <param name="function">The logic to be executed</param>
+    /// <remarks>
+    /// QUERY requests carry their query in the request body, so a complex
+    /// parameter of the function will be deserialized from there.
+    /// </remarks>
+    /// <example>
+    /// <code>
+    /// Inline.Create().Query((BookFilter filter) => books.Find(filter));
+    /// </code>
+    /// </example>
+    public InlineBuilder Query(Delegate function) => On(function, [RequestMethod.Query]);
+
+    /// <summary>
+    /// Adds a route for a QUERY request to the specified path.
+    /// </summary>
+    /// <param name="path">The path of the request to handle (e.g. "/my-method")</param>
+    /// <param name="function">The logic to be executed</param>
+    public InlineBuilder Query(string path, Delegate function) => On(function, [RequestMethod.Query], path);
 
     /// <summary>
     /// Executes the given function for the specified path and method.
