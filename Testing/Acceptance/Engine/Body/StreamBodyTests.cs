@@ -213,7 +213,17 @@ public sealed class StreamBodyTests
 
         using var reader = new StreamReader(stream, leaveOpen: true);
 
-        var response = await reader.ReadToEndAsync();
+        string response;
+
+        try
+        {
+            response = await reader.ReadToEndAsync();
+        }
+        catch (IOException) when (engine == ServerEngine.Kestrel)
+        {
+            // Kestrel aborts the connection on FIN, which resets it if the handler is already reading the body
+            response = string.Empty;
+        }
 
         Assert.IsFalse(response.Contains("HTTP/1.1 200", StringComparison.Ordinal), response);
 
