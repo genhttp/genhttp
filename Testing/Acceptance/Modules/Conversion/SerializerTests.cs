@@ -1,5 +1,7 @@
-﻿using System.Net;
+﻿using System.Buffers;
+using System.Net;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 using GenHTTP.Api.Infrastructure;
 using GenHTTP.Api.Protocol;
@@ -11,7 +13,7 @@ using GenHTTP.Modules.Reflection;
 namespace GenHTTP.Testing.Acceptance.Modules.Conversion;
 
 [TestClass]
-public class SerializerTests
+public partial class SerializerTests
 {
 
     #region Supporting data structures
@@ -27,6 +29,21 @@ public class SerializerTests
 
     }
 
+    [JsonSerializable(typeof(MyType))]
+    public partial class MyJsonContext : JsonSerializerContext;
+
+    private static string SerializeUsingTypeInfo(GenHTTP.Modules.Conversion.Serializers.Json.JsonContent content)
+    {
+        var buffer = new ArrayBufferWriter<byte>();
+
+        using (var writer = new Utf8JsonWriter(buffer))
+        {
+            content.SerializeUsingTypeInfo(writer);
+        }
+
+        return System.Text.Encoding.UTF8.GetString(buffer.WrittenSpan);
+    }
+
     #endregion
 
     #region Tests
@@ -40,6 +57,23 @@ public class SerializerTests
         {
             Assert.IsTrue(formats.ContainsKey(type), $"{type} should be registered");
         }
+    }
+
+    /// <summary>
+    /// Without reflection (Native AOT) the options need a source generated resolver
+    /// and the content is written using the type information it provides.
+    /// </summary>
+    [TestMethod]
+    public void TestJsonContentWithoutReflection()
+    {
+        var options = new JsonSerializerOptions(JsonSerializerDefaults.Web)
+        {
+            TypeInfoResolver = MyJsonContext.Default
+        };
+
+        var json = SerializeUsingTypeInfo(new GenHTTP.Modules.Conversion.Serializers.Json.JsonContent(new MyType("abc", 42), options));
+
+        Assert.AreEqual("""{"stringValue":"abc","intValue":42}""", json);
     }
 
     [TestMethod]

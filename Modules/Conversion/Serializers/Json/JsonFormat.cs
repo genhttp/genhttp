@@ -40,16 +40,7 @@ public sealed class JsonFormat : ISerializationFormat
     /// <returns>The cloned JSON serializer options</returns>
     public static JsonSerializerOptions GetDefaultOptions() => new(DefaultOptions);
 
-    public ValueTask<object?> DeserializeAsync(Stream stream, [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] Type type)
-    {
-        if (JsonSerializer.IsReflectionEnabledByDefault)
-        {
-            return JsonSerializer.DeserializeAsync(stream, type, Options);
-        }
-
-        // the options need a source generated resolver in this case (Native AOT)
-        return JsonSerializer.DeserializeAsync(stream, Options.GetTypeInfo(type));
-    }
+    public ValueTask<object?> DeserializeAsync(Stream stream, [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] Type type) => JsonSerializer.DeserializeAsync(stream, type, Options);
 
     public ValueTask<IResponseBuilder> SerializeAsync(IRequest request, object response)
     {

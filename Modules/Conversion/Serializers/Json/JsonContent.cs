@@ -79,10 +79,7 @@ public sealed class JsonContent : PooledContent<JsonContent>, IResponseContent
                 JsonSerializer.Serialize(writer, Data, SerializerOptions);
             }
             else
-            {
-                // the options need a source generated resolver in this case (Native AOT)
-                JsonSerializer.Serialize(writer, Data, SerializerOptions.GetTypeInfo(Data.GetType()));
-            }
+                SerializeUsingTypeInfo(writer);
         }
         finally
         {
@@ -91,6 +88,9 @@ public sealed class JsonContent : PooledContent<JsonContent>, IResponseContent
 
         return default;
     }
+
+    // used instead of reflection if that is not available (Native AOT), so the options need a source generated resolver
+    internal void SerializeUsingTypeInfo(Utf8JsonWriter writer) => JsonSerializer.Serialize(writer, Data, SerializerOptions.GetTypeInfo(Data.GetType()));
 
     private static Utf8JsonWriter RentWriter(IBufferWriter<byte> output)
     {
