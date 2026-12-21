@@ -2,6 +2,7 @@
 using System.Text.Json;
 
 using GenHTTP.Api.Infrastructure;
+using GenHTTP.Api.Protocol;
 
 using GenHTTP.Modules.Conversion;
 using GenHTTP.Modules.Functional;
@@ -29,6 +30,17 @@ public class SerializerTests
     #endregion
 
     #region Tests
+
+    [TestMethod]
+    public void TestDefaultRegistryOffersAllFormatsWhereCodeCanBeGenerated()
+    {
+        var formats = Serialization.Default().Build().Formats;
+
+        foreach (var type in new[] { ContentType.ApplicationJson, ContentType.ApplicationYaml, ContentType.ApplicationWwwFormUrlEncoded, ContentType.ApplicationXml, ContentType.TextXml })
+        {
+            Assert.IsTrue(formats.ContainsKey(type), $"{type} should be registered");
+        }
+    }
 
     [TestMethod]
     public async Task TestCustomJsonOptions()

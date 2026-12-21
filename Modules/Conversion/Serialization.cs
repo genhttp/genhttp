@@ -1,4 +1,5 @@
-﻿using System.Text.Json;
+﻿using System.Runtime.CompilerServices;
+using System.Text.Json;
 using GenHTTP.Api.Protocol;
 using GenHTTP.Modules.Conversion.Serializers;
 using GenHTTP.Modules.Conversion.Serializers.Forms;
@@ -16,19 +17,28 @@ public static class Serialization
 {
 
     /// <summary>
-    /// Returns a registry that will support JSON and XML serialization
-    /// and will use JSON as a default format.
+    /// Returns a registry that will support JSON, XML, YAML and form
+    /// serialization and will use JSON as a default format. The
+    /// reflection-based formats (XML, YAML and forms) are not registered
+    /// if the runtime cannot generate code (Native AOT), so that
+    /// applications compiled that way only offer JSON.
     /// </summary>
     public static SerializationBuilder Default(JsonSerializerOptions? jsonOptions = null)
     {
-        var xmlFormat = new XmlFormat();
+        var builder = new SerializationBuilder().Default(ContentType.ApplicationJson)
+                                                .Add(ContentType.ApplicationJson, new JsonFormat(jsonOptions));
 
-        return new SerializationBuilder().Default(ContentType.ApplicationJson)
-                                         .Add(ContentType.ApplicationJson, new JsonFormat(jsonOptions))
-                                         .Add(ContentType.ApplicationYaml, new YamlFormat())
-                                         .Add(ContentType.ApplicationWwwFormUrlEncoded, new FormFormat())
-                                         .Add(ContentType.ApplicationXml, xmlFormat)
-                                         .Add(ContentType.TextXml, xmlFormat);
+        if (RuntimeFeature.IsDynamicCodeSupported)
+        {
+            var xmlFormat = new XmlFormat();
+
+            builder.Add(ContentType.ApplicationYaml, new YamlFormat())
+                   .Add(ContentType.ApplicationWwwFormUrlEncoded, new FormFormat())
+                   .Add(ContentType.ApplicationXml, xmlFormat)
+                   .Add(ContentType.TextXml, xmlFormat);
+        }
+
+        return builder;
     }
 
     /// <summary>

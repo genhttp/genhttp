@@ -19,6 +19,9 @@ public sealed class JsonContent : PooledContent<JsonContent>, IResponseContent
 
     private static readonly object NoData = new();
 
+    // Stands in for the options of a pooled instance that is not in use (JsonSerializerOptions.Default needs reflection)
+    private static readonly JsonSerializerOptions PlainOptions = new();
+
     [ThreadStatic]
     private static Utf8JsonWriter? _cachedWriter;
 
@@ -46,7 +49,7 @@ public sealed class JsonContent : PooledContent<JsonContent>, IResponseContent
 
     internal static JsonContent Rent(object data, JsonSerializerOptions serializerOptions)
     {
-        var content = FromPool(static () => new JsonContent(NoData, JsonSerializerOptions.Default));
+        var content = FromPool(static () => new JsonContent(NoData, PlainOptions));
 
         content.Data = data;
         content.SerializerOptions = serializerOptions;
@@ -71,7 +74,15 @@ public sealed class JsonContent : PooledContent<JsonContent>, IResponseContent
 
         try
         {
-            JsonSerializer.Serialize(writer, Data, SerializerOptions);
+            if (JsonSerializer.IsReflectionEnabledByDefault)
+            {
+                JsonSerializer.Serialize(writer, Data, SerializerOptions);
+            }
+            else
+            {
+                // the options need a source generated resolver in this case (Native AOT)
+                JsonSerializer.Serialize(writer, Data, SerializerOptions.GetTypeInfo(Data.GetType()));
+            }
         }
         finally
         {
@@ -107,7 +118,7 @@ public sealed class JsonContent : PooledContent<JsonContent>, IResponseContent
     protected override void Reset()
     {
         Data = NoData;
-        SerializerOptions = JsonSerializerOptions.Default;
+        SerializerOptions = PlainOptions;
     }
 
     #endregion
