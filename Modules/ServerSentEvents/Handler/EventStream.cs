@@ -60,6 +60,11 @@ public sealed class EventStream : IResponseContent
         }
     }
 
-    public ValueTask WriteAsync(IResponseSink sink) => WriteAsync(sink.Stream, 0);
+    public async ValueTask WriteAsync(IResponseSink sink)
+    {
+        await sink.FlushAsync();
+
+        await WriteAsync(sink.Stream, 0);
+    }
 
 }
