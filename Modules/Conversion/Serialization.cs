@@ -18,22 +18,25 @@ public static class Serialization
 
     /// <summary>
     /// Returns a registry that will support JSON, XML, YAML and form
-    /// serialization and will use JSON as a default format. The
-    /// reflection-based formats (XML, YAML and forms) are not registered
-    /// if the runtime cannot generate code (Native AOT), so that
-    /// applications compiled that way only offer JSON.
+    /// serialization and will use JSON as a default format.
     /// </summary>
+    /// <remarks>
+    /// XML and YAML are not registered if the runtime cannot generate
+    /// code (Native AOT). In such applications, JSON needs options with a
+    /// source generated resolver and form encoding only writes members that
+    /// have not been trimmed.
+    /// </remarks>
     public static SerializationBuilder Default(JsonSerializerOptions? jsonOptions = null)
     {
         var builder = new SerializationBuilder().Default(ContentType.ApplicationJson)
-                                                .Add(ContentType.ApplicationJson, new JsonFormat(jsonOptions));
+                                                .Add(ContentType.ApplicationJson, new JsonFormat(jsonOptions))
+                                                .Add(ContentType.ApplicationWwwFormUrlEncoded, new FormFormat());
 
         if (RuntimeFeature.IsDynamicCodeSupported)
         {
             var xmlFormat = new XmlFormat();
 
             builder.Add(ContentType.ApplicationYaml, new YamlFormat())
-                   .Add(ContentType.ApplicationWwwFormUrlEncoded, new FormFormat())
                    .Add(ContentType.ApplicationXml, xmlFormat)
                    .Add(ContentType.TextXml, xmlFormat);
         }

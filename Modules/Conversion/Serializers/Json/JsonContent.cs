@@ -1,4 +1,5 @@
 ﻿using System.Buffers;
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 
 using GenHTTP.Api.Protocol;
@@ -19,9 +20,6 @@ public sealed class JsonContent : PooledContent<JsonContent>, IResponseContent
 
     private static readonly object NoData = new();
 
-    // Stands in for the options of a pooled instance that is not in use (JsonSerializerOptions.Default needs reflection)
-    private static readonly JsonSerializerOptions PlainOptions = new();
-
     [ThreadStatic]
     private static Utf8JsonWriter? _cachedWriter;
 
@@ -35,7 +33,7 @@ public sealed class JsonContent : PooledContent<JsonContent>, IResponseContent
 
     private object Data { get; set; }
 
-    private JsonSerializerOptions SerializerOptions { get; set; }
+    private JsonSerializerOptions? SerializerOptions { get; set; }
 
     #endregion
     
@@ -47,9 +45,14 @@ public sealed class JsonContent : PooledContent<JsonContent>, IResponseContent
         SerializerOptions = serializerOptions;
     }
 
+    private JsonContent()
+    {
+        Data = NoData;
+    }
+
     internal static JsonContent Rent(object data, JsonSerializerOptions serializerOptions)
     {
-        var content = FromPool(static () => new JsonContent(NoData, PlainOptions));
+        var content = FromPool(static () => new JsonContent());
 
         content.Data = data;
         content.SerializerOptions = serializerOptions;
@@ -68,18 +71,15 @@ public sealed class JsonContent : PooledContent<JsonContent>, IResponseContent
         await JsonSerializer.SerializeAsync(target, Data, Data.GetType(), SerializerOptions);
     }
 
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "Uses the resolver of the given options, applications without reflection need to provide a source generated one")]
+    [UnconditionalSuppressMessage("AOT", "IL3050", Justification = "Uses the resolver of the given options, applications without reflection need to provide a source generated one")]
     public ValueTask WriteAsync(IResponseSink sink)
     {
         var writer = RentWriter(sink.Writer);
 
         try
         {
-            if (JsonSerializer.IsReflectionEnabledByDefault)
-            {
-                JsonSerializer.Serialize(writer, Data, SerializerOptions);
-            }
-            else
-                SerializeUsingTypeInfo(writer);
+            JsonSerializer.Serialize(writer, Data, SerializerOptions);
         }
         finally
         {
@@ -88,9 +88,6 @@ public sealed class JsonContent : PooledContent<JsonContent>, IResponseContent
 
         return default;
     }
-
-    // used instead of reflection if that is not available (Native AOT), so the options need a source generated resolver
-    internal void SerializeUsingTypeInfo(Utf8JsonWriter writer) => JsonSerializer.Serialize(writer, Data, SerializerOptions.GetTypeInfo(Data.GetType()));
 
     private static Utf8JsonWriter RentWriter(IBufferWriter<byte> output)
     {
@@ -118,7 +115,7 @@ public sealed class JsonContent : PooledContent<JsonContent>, IResponseContent
     protected override void Reset()
     {
         Data = NoData;
-        SerializerOptions = PlainOptions;
+        SerializerOptions = null;
     }
 
     #endregion
