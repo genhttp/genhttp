@@ -8,19 +8,8 @@ public sealed class YamlFormat : ISerializationFormat
 {
     private const int MaximumDepth = 32;
 
-    private static readonly IDeserializer Deserializer = new DeserializerBuilder().WithNamingConvention(new IgnoreCaseNamingConvention())
+    private static readonly IDeserializer Deserializer = new DeserializerBuilder().WithCaseInsensitivePropertyMatching()
                                                                                   .Build();
-
-    #region Supporting data structures
-
-    private sealed class IgnoreCaseNamingConvention : INamingConvention
-    {
-        public string Apply(string value) => value.ToLowerInvariant();
-
-        public string Reverse(string value) => throw new NotImplementedException();
-    }
-
-    #endregion
 
     #region Functionality
 
