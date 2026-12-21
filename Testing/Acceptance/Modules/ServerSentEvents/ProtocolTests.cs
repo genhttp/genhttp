@@ -127,6 +127,44 @@ public sealed class ProtocolTests
     }
 
     /// <summary>
+    /// A generator that waits for something to happen before it sends its first event
+    /// still lets the client know that the stream is open.
+    /// </summary>
+    [TestMethod]
+    [MultiEngineTest]
+    public async Task TestHeadersSentBeforeFirstEvent(ServerEngine engine)
+    {
+        var signal = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var source = EventSource.Create()
+                                .Generator(async c =>
+                                {
+                                    await signal.Task;
+                                    await c.DataAsync("changed");
+                                });
+
+        await using var host = await TestHost.RunAsync(source, engine: engine);
+
+        try
+        {
+            using var client = TestHost.GetClient();
+
+            using var response = await client.SendAsync(host.GetRequest(), HttpCompletionOption.ResponseHeadersRead)
+                                             .WaitAsync(TimeSpan.FromSeconds(10));
+
+            await response.AssertStatusAsync(HttpStatusCode.OK);
+
+            signal.SetResult();
+
+            Assert.AreEqual($"data: changed{NL}{NL}", await response.GetContentAsync());
+        }
+        finally
+        {
+            signal.TrySetResult();
+        }
+    }
+
+    /// <summary>
     /// As a client closes the connection, the generator learns that it is gone from the next
     /// event it sends, so a source that runs until nobody listens comes to an end.
     /// </summary>
