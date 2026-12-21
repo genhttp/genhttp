@@ -1,4 +1,6 @@
-﻿using GenHTTP.Api.Content;
+﻿using System.Text.Json.Serialization;
+
+using GenHTTP.Api.Content;
 using GenHTTP.Api.Protocol;
 
 using GenHTTP.Modules.Conversion;
@@ -39,7 +41,23 @@ public sealed class StructuredErrorMapper : IErrorMapper<Exception>
 
     #region Supporting data structures
 
-    public record ErrorModel(ResponseStatus Status, string Message, string? StackTrace = null);
+    /// <summary>
+    /// The error information sent to the client, serialized into the format requested by it.
+    /// </summary>
+    /// <param name="Status">The status of the response</param>
+    /// <param name="Message">The message describing the error</param>
+    /// <param name="StackTrace">The stack trace of the error, only set if the server runs in development mode</param>
+    [method: JsonConstructor]
+    public record ErrorModel(ResponseStatus Status, string Message, string? StackTrace = null)
+    {
+
+        /// <summary>
+        /// Creates an empty model, as required by serializers that
+        /// create an instance before setting its properties (such as XML).
+        /// </summary>
+        public ErrorModel() : this(ResponseStatus.InternalServerError, string.Empty) { }
+
+    }
 
     #endregion
 

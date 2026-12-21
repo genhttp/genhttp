@@ -86,6 +86,33 @@ public sealed class StructuredErrorMapperTests
         Assert.IsNull(model.StackTrace);
     }
 
+    [TestMethod]
+    [MultiEngineTest]
+    public async Task TestErrorAsXml(ServerEngine engine)
+    {
+        var handler = Inline.Create()
+                            .Get(() => DoThrow(new ProviderException(ResponseStatus.Locked, "Locked up!")));
+
+        await using var host = await TestHost.RunAsync(handler, engine: engine);
+
+        var request = host.GetRequest();
+        request.Headers.Add("Accept", "application/xml");
+
+        using var response = await host.GetResponseAsync(request);
+
+        await response.AssertStatusAsync(HttpStatusCode.Locked);
+
+        Assert.AreEqual("text/xml", response.GetContentHeader("Content-Type"));
+
+        AssertX.Contains("<Message>Locked up!</Message>", await response.GetContentAsync());
+
+        var model = await response.GetContentAsync<StructuredErrorMapper.ErrorModel>();
+
+        Assert.AreEqual(ResponseStatus.Locked, model.Status);
+
+        Assert.IsNotNull(model.StackTrace);
+    }
+
     private static void DoThrow(Exception e)
     {
         throw e;
