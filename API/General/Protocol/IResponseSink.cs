@@ -19,4 +19,16 @@ public interface IResponseSink
     /// </summary>
     Stream Stream { get; }
 
+    /// <summary>
+    /// Sends the data written so far to the client.
+    /// </summary>
+    /// <param name="cancellationToken">Cancels waiting for the client to accept the data</param>
+    /// <remarks>
+    /// Content writing a large body should flush after every chunk, so the body
+    /// is not held in memory and a slow client slows down the writer. Small bodies
+    /// do not need to be flushed, as they are sent together with the response headers.
+    /// </remarks>
+    /// <exception cref="IOException">Thrown if the client closed the connection (e.g. a <see cref="Infrastructure.ConnectionClosedException"/>)</exception>
+    ValueTask FlushAsync(CancellationToken cancellationToken = default);
+
 }

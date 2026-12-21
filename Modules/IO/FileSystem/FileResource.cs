@@ -61,11 +61,11 @@ public sealed class FileResource : IResource
 
     public async ValueTask WriteAsync(IResponseSink sink)
     {
-        await using var stream = new FileStream(_fullPath, FileMode.Open, FileAccess.Read, FileShare.Read, 64 * 1024, FileOptions.SequentialScan);
+        await using var stream = new FileStream(_fullPath, FileMode.Open, FileAccess.Read, FileShare.Read, 0, FileOptions.SequentialScan);
 
         _length = stream.Length;
         
-        await stream.WriteAsync(sink.Writer);
+        await stream.WriteAsync(sink);
     } 
 
     #endregion

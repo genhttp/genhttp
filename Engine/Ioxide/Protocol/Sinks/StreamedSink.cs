@@ -26,6 +26,23 @@ internal sealed class StreamedSink : IResponseSink
 
     public Stream Stream => _stream ??= new FlushingStream(_writer, _flush);
 
+    public ValueTask FlushAsync(CancellationToken cancellationToken = default) => FlushOrThrowAsync(_flush, cancellationToken);
+
+    // ioxide reports a peer that reset the stream or left as a completed flush, never as an
+    // exception. A Stream has no other way to say so than to throw - so a writer that loops
+    // until a write fails (a server-sent event source, a long download) stops instead of
+    // producing for nobody forever, as it does over HTTP/1.1. ioxide's HTTP/2 and HTTP/3
+    // writers take no cancellation token, so only a flush that has not started can be cancelled.
+    private static async ValueTask FlushOrThrowAsync(Func<ValueTask<FlushResult>> flush, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+
+        if ((await flush()).IsCompleted)
+        {
+            throw new ConnectionClosedException();
+        }
+    }
+
     /// <summary>A write-only stream over the frame buffer that paces itself with flushes.</summary>
     private sealed class FlushingStream : Stream
     {
@@ -72,7 +89,7 @@ internal sealed class StreamedSink : IResponseSink
             _target.Write(buffer.Span);
             _written += buffer.Length;
 
-            return FlushOrThrowAsync();
+            return FlushOrThrowAsync(_flush, cancellationToken);
         }
 
         // The array overload, over the memory one.
@@ -83,19 +100,7 @@ internal sealed class StreamedSink : IResponseSink
         public override void Flush() { }
 
         // Pushes the staged frames out to the peer.
-        public override Task FlushAsync(CancellationToken cancellationToken) => FlushOrThrowAsync().AsTask();
-
-        // ioxide reports a peer that reset the stream or left as a completed flush, never as an
-        // exception. A Stream has no other way to say so than to throw - so a writer that loops
-        // until a write fails (a server-sent event source, a long download) stops instead of
-        // producing for nobody forever, as it does over HTTP/1.1.
-        private async ValueTask FlushOrThrowAsync()
-        {
-            if ((await _flush()).IsCompleted)
-            {
-                throw new ConnectionClosedException();
-            }
-        }
+        public override Task FlushAsync(CancellationToken cancellationToken) => FlushOrThrowAsync(_flush, cancellationToken).AsTask();
 
         // Write-only, so reading is a mistake worth reporting.
         public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();

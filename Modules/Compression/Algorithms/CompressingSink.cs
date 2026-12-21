@@ -20,6 +20,8 @@ internal sealed class CompressingSink<TCompressor> : IResponseSink, IBufferWrite
 
     private byte[] _inputBuffer;
 
+    private bool _unflushed;
+
     private bool _disposed;
 
     internal CompressingSink(IResponseSink inner, TCompressor compressor)
@@ -74,6 +76,18 @@ internal sealed class CompressingSink<TCompressor> : IResponseSink, IBufferWrite
 
     private WriterStreamAdapter? _stream;
 
+    public ValueTask FlushAsync(CancellationToken cancellationToken = default)
+    {
+        if (!_unflushed)
+        {
+            return ValueTask.CompletedTask;
+        }
+
+        _unflushed = false;
+
+        return _inner.FlushAsync(cancellationToken);
+    }
+
     private void Compress(ReadOnlySpan<byte> input, bool isFinalBlock)
     {
         var writer = _inner.Writer;
@@ -92,6 +106,8 @@ internal sealed class CompressingSink<TCompressor> : IResponseSink, IBufferWrite
             if (written != 0)
             {
                 writer.Advance(written);
+
+                _unflushed = true;
             }
 
             input = input[consumed..];

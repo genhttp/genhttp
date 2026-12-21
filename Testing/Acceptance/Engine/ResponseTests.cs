@@ -1,7 +1,9 @@
-﻿using System.Net;
+﻿using System.Buffers;
+using System.Net;
 using GenHTTP.Api.Content;
 using GenHTTP.Api.Infrastructure;
 using GenHTTP.Api.Protocol;
+using GenHTTP.Modules.IO;
 using GenHTTP.Modules.Layouting;
 using StringContent = GenHTTP.Modules.IO.Strings.StringContent;
 
@@ -55,6 +57,63 @@ public sealed class ResponseTests
         AssertX.IsNullOrEmpty(response.GetContentHeader("Content-Type"));
 
         Assert.AreEqual("0", response.GetContentHeader("Content-Length"));
+    }
+
+    /// <summary>
+    /// As a developer, I want content that writes until nobody listens
+    /// to learn from flushing that the client has left.
+    /// </summary>
+    [TestMethod]
+    [MultiEngineTest]
+    public async Task TestFlushFailsOnceClientLeft(ServerEngine engine)
+    {
+        var failed = new TaskCompletionSource<Exception>(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var handler = Handler.From(r => r.Respond().Content(new EndlessContent(failed)).Build());
+
+        await using var runner = await TestHost.RunAsync(handler, defaults: false, engine: engine);
+
+        using (var client = TestHost.GetClient())
+        using (var response = await client.SendAsync(runner.GetRequest(), HttpCompletionOption.ResponseHeadersRead))
+        {
+            await using var body = await response.Content.ReadAsStreamAsync();
+
+            Assert.IsGreaterThan(0, await body.ReadAsync(new byte[1024]));
+        }
+
+        Assert.IsInstanceOfType<IOException>(await failed.Task.WaitAsync(TimeSpan.FromSeconds(10)));
+    }
+
+    private sealed class EndlessContent(TaskCompletionSource<Exception> failed) : IResponseContent
+    {
+        private static readonly byte[] Chunk = new byte[4096];
+
+        public ulong? Length => null;
+
+        public ContentType? Type => ContentType.ApplicationOctetStream;
+
+        public ReadOnlyMemory<byte>? Encoding => null;
+
+        public ValueTask<ulong?> CalculateChecksumAsync() => new((ulong?)null);
+
+        public async ValueTask WriteAsync(IResponseSink sink)
+        {
+            try
+            {
+                while (true)
+                {
+                    sink.Writer.Write(Chunk);
+
+                    await sink.FlushAsync();
+                }
+            }
+            catch (Exception e)
+            {
+                failed.TrySetResult(e);
+                throw;
+            }
+        }
+
     }
 
     private class ResponseProvider : IHandler

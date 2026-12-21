@@ -1,5 +1,3 @@
-using System.Buffers;
-
 using GenHTTP.Api.Protocol;
 
 using GenHTTP.Modules.IO.Pooling;
@@ -80,11 +78,7 @@ public sealed class MemoryContent : PooledContent<MemoryContent>, IResponseConte
         await target.WriteAsync(_content);
     }
 
-    public ValueTask WriteAsync(IResponseSink sink)
-    {
-        sink.Writer.Write(_content.Span);
-        return default;
-    }
+    public ValueTask WriteAsync(IResponseSink sink) => sink.WriteAsync(_content);
 
     protected override void Reset()
     {

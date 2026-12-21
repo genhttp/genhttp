@@ -64,7 +64,12 @@ public sealed class EmbeddedResource : IResource
         return _checksum.Value;
     }
 
-    public ValueTask WriteAsync(IResponseSink sink) => TryGetStream().WriteAsync(sink.Writer);
+    public async ValueTask WriteAsync(IResponseSink sink)
+    {
+        await using var stream = TryGetStream();
+
+        await stream.WriteAsync(sink);
+    }
 
     private Stream TryGetStream() => Source.GetManifestResourceStream(QualifiedName) ?? throw new InvalidOperationException($"Unable to resolve resource '{QualifiedName}' in assembly '{Source}'");
 

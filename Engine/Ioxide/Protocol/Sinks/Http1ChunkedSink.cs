@@ -1,6 +1,7 @@
 using System.Buffers;
 using System.IO.Pipelines;
 
+using GenHTTP.Api.Infrastructure;
 using GenHTTP.Api.Protocol;
 
 namespace GenHTTP.Engine.Ioxide.Protocol.Sinks;
@@ -25,6 +26,9 @@ internal sealed class Http1ChunkedSink : IResponseSink
     public IBufferWriter<byte> Writer => _chunked;
 
     public Stream Stream => _stream ??= new Http1WriterStream(_chunked, _writer);
+
+    public ValueTask FlushAsync(CancellationToken cancellationToken = default)
+        => _writer.FlushOrThrowAsync(cancellationToken);
 
     // Closes the chunked body once the content is written.
     public void Finish() => _chunked.Finish();

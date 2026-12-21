@@ -1,5 +1,6 @@
 using System.Buffers;
 
+using GenHTTP.Api.Infrastructure;
 using GenHTTP.Api.Protocol;
 
 using GenHTTP.Engine.Shared.Types;
@@ -14,6 +15,9 @@ internal sealed class ResponseSink(IClientContext context) : IResponseSink
     public IBufferWriter<byte> Writer => context.Writer;
 
     public Stream Stream => _stream ??= new WritingStream(context.Writer, context.Stream);
+
+    public ValueTask FlushAsync(CancellationToken cancellationToken = default)
+        => context.Writer.FlushOrThrowAsync(cancellationToken);
 
     public void Apply() => _stream = null;
 

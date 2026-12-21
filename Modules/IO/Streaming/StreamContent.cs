@@ -55,7 +55,15 @@ public sealed class StreamContent : IResponseContent, IDisposable
 
     public ValueTask WriteAsync(Stream target, uint bufferSize) => Content.CopyPooledAsync(target, bufferSize);
 
-    public ValueTask WriteAsync(IResponseSink sink) => WriteAsync(sink.Stream, 8192);
+    public ValueTask WriteAsync(IResponseSink sink)
+    {
+        if (Content.CanSeek && Content.Position != 0)
+        {
+            Content.Seek(0, SeekOrigin.Begin);
+        }
+
+        return Content.WriteAsync(sink);
+    }
 
     #endregion
 

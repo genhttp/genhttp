@@ -1,5 +1,8 @@
 ﻿using System.Buffers;
 
+using GenHTTP.Api.Infrastructure;
+using GenHTTP.Api.Protocol;
+
 namespace GenHTTP.Modules.IO.Streaming;
 
 public static class StreamExtensions
@@ -88,6 +91,54 @@ public static class StreamExtensions
         }
 
         return null;
+    }
+
+    /// <summary>
+    /// Copies the stream from its current position to the given sink,
+    /// flushing once about one write buffer (<see cref="BufferSize.Write"/>)
+    /// has been written so that a large body is not held in memory, and whenever the stream has no
+    /// more data ready so that a slow source is sent as it is read.
+    /// </summary>
+    /// <param name="stream">The stream to be copied</param>
+    /// <param name="target">The sink to write the stream to</param>
+    /// <param name="cancellationToken">Cancels reading and flushing</param>
+    /// <remarks>
+    /// A seekable stream is not flushed after its last chunk, so a small
+    /// body is sent together with the response headers.
+    /// </remarks>
+    public static async ValueTask WriteAsync(this Stream stream, IResponseSink target, CancellationToken cancellationToken = default)
+    {
+        var writer = target.Writer;
+
+        var unflushed = 0;
+
+        while (true)
+        {
+            var memory = writer.GetMemory();
+
+            var read = await stream.ReadAsync(memory, cancellationToken);
+
+            if (read == 0)
+            {
+                return;
+            }
+
+            writer.Advance(read);
+
+            if (stream.CanSeek && stream.Position >= stream.Length)
+            {
+                return;
+            }
+
+            unflushed += read;
+
+            if (unflushed >= ResponseSinkExtensions.FlushThreshold || read < memory.Length)
+            {
+                await target.FlushAsync(cancellationToken);
+
+                unflushed = 0;
+            }
+        }
     }
 
     public static async ValueTask WriteAsync(this Stream stream, IBufferWriter<byte> target, CancellationToken cancellationToken = default)

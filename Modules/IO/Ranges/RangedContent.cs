@@ -55,7 +55,7 @@ public sealed class RangedContent : IResponseContent
 
     public async ValueTask WriteAsync(IResponseSink sink)
     {
-        using var rangedSink = new RangedSink(new RangedStream(sink.Stream, Start, End));
+        using var rangedSink = new RangedSink(sink, Start, End);
 
         await Source.WriteAsync(rangedSink);
     }

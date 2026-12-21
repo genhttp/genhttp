@@ -70,7 +70,7 @@ internal sealed class ArchiveResource : IResource
     {
         await using var stream = await GetContentAsync();
 
-        await stream.WriteAsync(sink.Writer);
+        await stream.WriteAsync(sink);
     }
 
     #endregion

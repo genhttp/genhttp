@@ -1,8 +1,9 @@
-﻿using System.Buffers;
-using System.Text;
+﻿using System.Text;
 
 using GenHTTP.Api.Content.IO;
 using GenHTTP.Api.Protocol;
+
+using GenHTTP.Modules.IO.Streaming;
 
 namespace GenHTTP.Modules.IO.Strings;
 
@@ -48,11 +49,7 @@ public sealed class StringResource : IResource
 
     public ValueTask WriteAsync(Stream target, uint bufferSize) => target.WriteAsync(Content.AsMemory());
 
-    public ValueTask WriteAsync(IResponseSink sink)
-    {
-        sink.Writer.Write(Content);
-        return default;
-    }
+    public ValueTask WriteAsync(IResponseSink sink) => sink.WriteAsync(Content);
 
     #endregion
 
