@@ -18,6 +18,19 @@ public sealed partial class MethodHandlerExplorer : IApiExplorer
 
     private static readonly Regex WordBoundaryMatcher = CreateWordBoundaryMatcher();
 
+    // NSwag writes OpenAPI 3.0 documents, which only define these operations (e.g. QUERY has been added with 3.2)
+    private static readonly HashSet<RequestMethod> DocumentableMethods =
+    [
+        RequestMethod.Get,
+        RequestMethod.Put,
+        RequestMethod.Post,
+        RequestMethod.Delete,
+        RequestMethod.Options,
+        RequestMethod.Head,
+        RequestMethod.Patch,
+        RequestMethod.Trace
+    ];
+
     /// <summary>
     /// Describes the content of a request or response body.
     /// </summary>
@@ -160,8 +173,7 @@ public sealed partial class MethodHandlerExplorer : IApiExplorer
                 continue;
             }
 
-            // QUERY operations have been added with OpenAPI 3.2, but NSwag writes 3.0 documents
-            if (requestMethod == RequestMethod.Query)
+            if (!DocumentableMethods.Contains(requestMethod))
             {
                 continue;
             }
