@@ -4,7 +4,6 @@
     <title>{title}</title>
     <meta charset="utf-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <link href="./static/roboto.css" rel="stylesheet">
 
     <style>
         body \{
@@ -14,7 +13,7 @@
     </style>
 </head>
 <body>
-<redoc spec-url='{url}'></redoc>
-<script src="./static/redoc-standalone.js"> </script>
+<redoc spec-url='{url}' disable-telemetry="true"></redoc>
+<script type="module" src="./static/redoc-standalone.js"></script>
 </body>
 </html>

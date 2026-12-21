@@ -32,7 +32,6 @@
     <ItemGroup>
       <EmbeddedResource Include="Redoc\Index.html" />
       <EmbeddedResource Include="Redoc\Static\redoc-standalone.js" />
-      <EmbeddedResource Include="Redoc\Static\roboto.css" />
       <EmbeddedResource Include="Scalar\Index.html" />
       <EmbeddedResource Include="Swagger\Index.html" />
       <EmbeddedResource Include="Swagger\Static\swagger-ui-bundle.js" />
