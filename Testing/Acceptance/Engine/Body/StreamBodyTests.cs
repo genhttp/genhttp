@@ -112,28 +112,18 @@ public sealed class StreamBodyTests
     [MultiEngineTest]
     public async Task TestLargeChunkedStreamedBack(ServerEngine engine)
     {
-        // A megabyte in chunks of uneven sizes, streamed straight back while it is still being read
-        var payload = new byte[1024 * 1024];
+        // More than any engine or socket buffers, in chunks of uneven sizes, streamed straight back
+        // while it is still being read - so neither direction can be held in memory as a whole
+        var payload = new byte[4 * 1024 * 1024];
         new Random(44).NextBytes(payload);
 
         await using var runner = await TestHost.RunAsync(new StreamingEchoHandler().Wrap(), engine: engine);
 
-        using var client = TestHost.GetClient();
+        var response = await DuplexClient.PostChunkedAsync(runner.Port, payload, [1, 100, 4095, 4097, 16_384, 65_536, 100_000]);
 
-        var request = new HttpRequestMessage(HttpMethod.Post, runner.GetUrl())
-        {
-            Content = new UnevenContent(payload, [1, 100, 4095, 4097, 16_384, 65_536, 100_000])
-        };
+        Assert.StartsWith("HTTP/1.1 200", response.StatusLine);
 
-        request.Headers.TransferEncodingChunked = true;
-
-        using var response = await client.SendAsync(request);
-
-        await response.AssertStatusAsync(HttpStatusCode.OK);
-
-        var echoed = await response.Content.ReadAsByteArrayAsync();
-
-        Assert.IsTrue(payload.AsSpan().SequenceEqual(echoed));
+        Assert.IsTrue(payload.AsSpan().SequenceEqual(response.Body), $"{response.Body.Length} of {payload.Length} bytes came back");
     }
 
     [TestMethod]
