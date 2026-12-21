@@ -84,6 +84,21 @@ public class DiscoveryTests
         Assert.IsFalse(doc.Paths.ContainsKey("/search"));
     }
 
+    [TestMethod]
+    [MultiEngineTest]
+    public async Task TestAnyKeepsDocumentValid(ServerEngine engine)
+    {
+        var api = Inline.Create()
+                        .Any("/echo", () => 42)
+                        .Add(ApiDescription.Create());
+
+        var doc = (await api.GetOpenApiAsync(engine)).Document!;
+
+        var operations = doc.Paths["/echo"].Operations!;
+
+        CollectionAssert.AreEquivalent(new[] { HttpMethod.Delete, HttpMethod.Get, HttpMethod.Options, HttpMethod.Patch, HttpMethod.Post, HttpMethod.Put, HttpMethod.Trace }, operations.Keys.ToArray());
+    }
+
     #region Supporting data structures
 
     public class CustomExplorer : IApiExplorer
