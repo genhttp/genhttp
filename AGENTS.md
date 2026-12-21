@@ -294,11 +294,52 @@ Commits and PRs:
   than one parameter`. Types are `feat`, `fix`, `perf`, `refactor`, `test`, `chore`. The scope is the
   module or area in lowercase (`engine`, `openapi`, `files`).
 - One logical change per PR.
+- Assign the milestone of the upcoming release (`Version X.Y`, the open one on GitHub). If the PR
+  resolves an issue, put the milestone on the issue and not on the PR. Otherwise put it on the PR.
+  Leave out changes that users won't notice: dependency updates, CI, readme and other meta changes,
+  and small internal chores. The milestone is the source of the release notes (see Releases).
 - The website documentation is maintained by the maintainer, so do not try to write it. Instead,
   describe in the PR what users will notice: new API with a short usage example, changed defaults or
   behavior, and anything that needs an upgrade note.
 - A module's `README.md` is its NuGet package readme. Update it only if the module's purpose or entry
   points change.
+
+## Releases
+
+The maintainer decides when to release. Help with the steps below when asked. Publishing is outward
+facing and cannot be undone, so never start the `Release` workflow, push a tag or publish a GitHub
+release unless told to do exactly that.
+
+1. **Check the milestone.** Every user-visible change since the last tag (`git log vX.Y.Z..origin/main`)
+   is in the open milestone, following the milestone rule above. Fix gaps before writing notes.
+2. **Prepare the release** in one commit, `Prepare for release X.Y`. It may update dependencies too,
+   as #926 did. Bump:
+   - `Directory.Build.props`: `Version`, `AssemblyVersion` and `FileVersion`.
+   - All six `Packages/*.nuspec` files: their own `<version>` and every `GenHTTP.*` dependency version.
+3. **Publish packages** by running the `Release` workflow (`workflow_dispatch`) on `main`. It builds,
+   packs and pushes everything to NuGet.
+4. **Tag and release.** Create the annotated tag `vX.Y.Z` with the message `X.Y.Z` on the released
+   commit and a GitHub release titled `Version X.Y` (patch releases: `Version X.Y.Z`) with the notes
+   below.
+5. **Roll the milestone.** Close `Version X.Y` and create the next one (`Version X.Y+1`), so new
+   PRs and issues have a milestone to go to.
+
+Release notes are written from the milestone, in this shape:
+
+- A sentence or two without a heading that sums up the release ("Lots of performance improvements.
+  Core middleware is now fully allocation-free."). Patch releases say which release they fix.
+- Then only the sections that have entries, in this order: `Spotlight` (major releases only),
+  `General Changes`, `Engine`, `Content` (features in modules), `Security`, `Bug Fixes`,
+  `Performance`, `Misc`, `Thanks`.
+- One bullet per change, in a single line, written for users and starting with a verb: "Fix ...",
+  "Allow ...", "Added ...". End it with the link to the issue, or to the PR if there is no issue:
+  `([#979](https://github.com/Kaliumhexacyanoferrat/GenHTTP/pull/979))`. Several PRs for one change
+  share a bullet.
+- Link new features to their page on genhttp.org if the maintainer has written one.
+- Credit outside contributors on their bullet (`by @user`) and list contributors and issue reporters
+  under `Thanks`. Security entries name the class of issue ("Fix a possible path traversal on
+  Windows"), not how to exploit it.
+- Dependency updates and chores do not appear, matching the milestone rule.
 
 ## Environment Gotchas
 
