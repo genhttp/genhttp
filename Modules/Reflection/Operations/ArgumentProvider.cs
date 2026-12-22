@@ -11,6 +11,27 @@ namespace GenHTTP.Modules.Reflection.Operations;
 public static class ArgumentProvider
 {
 
+    /// <summary>
+    /// Checks, whether the client sent a body that can be used to read arguments from.
+    /// </summary>
+    /// <remarks>
+    /// Needs to be called before the body is fetched. The body itself is not touched, so a
+    /// chunked body is always considered to have content, even if it turns out to be empty.
+    /// </remarks>
+    /// <param name="request">The request to be checked</param>
+    /// <returns><c>false</c>, if there is no body or if it is announced to be empty</returns>
+    public static bool HasContent(IRequest request)
+    {
+        if (!request.HasBody)
+        {
+            return false;
+        }
+
+        var length = request.Header.Headers.GetEntry(KnownHeaders.ContentLength);
+
+        return length == null || !length.Value.Bytes.Span.SequenceEqual("0"u8);
+    }
+
     public static async ValueTask<object?> GetInjectedArgumentAsync(IRequest request, IHandler handler, OperationArgument argument, MethodRegistry registry)
     {
         foreach (var injector in registry.Injection)

@@ -1,4 +1,3 @@
-using System.Reflection;
 using System.Text.Json;
 
 using GenHTTP.Api.Content;
@@ -32,8 +31,6 @@ internal static class MethodToolFactory
         var bindings = new ToolParameter[parameters.Length];
         var arguments = new List<ToolArgument>(parameters.Length);
 
-        var nullability = new NullabilityInfoContext();
-
         for (var i = 0; i < parameters.Length; i++)
         {
             var parameter = parameters[i];
@@ -53,9 +50,7 @@ internal static class MethodToolFactory
             }
             else
             {
-                var required = !parameter.HasDefaultValue && !IsNullable(parameter, nullability);
-
-                var toolArgument = new ToolArgument(parameter.Name, parameter, required, argument.DefaultValue, options.GetTypeInfo(parameter.ParameterType), ArgumentValidation.ForParameter(parameter, options));
+                var toolArgument = new ToolArgument(parameter.Name, parameter, !argument.IsOptional, argument.DefaultValue, options.GetTypeInfo(parameter.ParameterType), ArgumentValidation.ForParameter(parameter, options));
 
                 bindings[i] = new ToolParameter(argument, toolArgument);
                 arguments.Add(toolArgument);
@@ -73,16 +68,6 @@ internal static class MethodToolFactory
         var description = ToolDocumentation.Describe(definition.Description, method, operation);
 
         return new RegisteredTool(definition.Name, definition.Title, description, definition.Hints, inputSchema, outputSchema, invoker);
-    }
-
-    private static bool IsNullable(ParameterInfo parameter, NullabilityInfoContext context)
-    {
-        if (parameter.ParameterType.IsValueType)
-        {
-            return Nullable.GetUnderlyingType(parameter.ParameterType) != null;
-        }
-
-        return context.Create(parameter).WriteState == NullabilityState.Nullable;
     }
 
     private static Type? GetOutputType(MethodToolDefinition definition, Type returnType)

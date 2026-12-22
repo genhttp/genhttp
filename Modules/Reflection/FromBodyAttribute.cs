@@ -8,6 +8,9 @@
 /// This attribute can be used on all parameters with simple types
 /// (such as string or int). Complex types will always be deserialized
 /// from the body without the need of marking it explicitly.
+///
+/// If the parameter is nullable or declares a default value, clients
+/// may omit the body.
 /// </remarks>
 [AttributeUsage(AttributeTargets.Parameter)]
 public sealed class FromBodyAttribute : Attribute;

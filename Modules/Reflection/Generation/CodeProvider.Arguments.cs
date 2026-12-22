@@ -48,7 +48,7 @@ public static class CodeProviderArgumentExtensions
                 }
             case OperationArgumentSource.Streamed:
                 {
-                    sb.AppendStreamArgument(index);
+                    sb.AppendStreamArgument(argument, index);
                     break;
                 }
             case OperationArgumentSource.Content:
@@ -86,9 +86,13 @@ public static class CodeProviderArgumentExtensions
         sb.AppendArgumentAssignment(argument, index, "query", true);
     }
 
-    private static void AppendStreamArgument(this StringBuilder sb, int index)
+    private static void AppendStreamArgument(this StringBuilder sb, OperationArgument argument, int index)
     {
-        sb.AppendLine($"        var arg{index} = ArgumentProvider.GetStream(request);");
+        sb.AppendBodyDeclaration(argument, index);
+
+        sb.AppendLine("        {");
+        sb.AppendLine($"            arg{index} = ArgumentProvider.GetStream(request);");
+        sb.AppendLine("        }");
         sb.AppendLine();
     }
 
@@ -96,21 +100,39 @@ public static class CodeProviderArgumentExtensions
     {
         var safeType = CompilationUtil.GetQualifiedName(argument.Type, false);
 
-        sb.AppendLine("        var deserializer = registry.Serialization.GetDeserialization(request) ?? throw new ProviderException(ResponseStatus.UnsupportedMediaType, \"Requested format is not supported\");");
-        sb.AppendLine();
-        sb.AppendLine("        var content = request.GetBody(HeaderAccess.Release) ?? throw new ProviderException(ResponseStatus.BadRequest, \"Request body expected\");");
-        sb.AppendLine();
-        sb.AppendLine($"        {safeType}? arg{index} = null;");
-        sb.AppendLine();
-        sb.AppendLine("        try");
+        sb.AppendBodyDeclaration(argument, index);
+
         sb.AppendLine("        {");
-        sb.AppendLine($"            arg{index} = ({safeType}?)await deserializer.DeserializeAsync(content.AsStream(), typeof({safeType}));");
-        sb.AppendLine("        }");
-        sb.AppendLine("        catch (Exception e)");
-        sb.AppendLine("        {");
-        sb.AppendLine("            throw new ProviderException(ResponseStatus.BadRequest, \"Failed to deserialize request body\", e);");
+        sb.AppendLine("            var deserializer = registry.Serialization.GetDeserialization(request) ?? throw new ProviderException(ResponseStatus.UnsupportedMediaType, \"Requested format is not supported\");");
+        sb.AppendLine();
+        sb.AppendLine("            var content = request.GetBody(HeaderAccess.Release) ?? throw new ProviderException(ResponseStatus.BadRequest, \"Request body expected\");");
+        sb.AppendLine();
+        sb.AppendLine("            try");
+        sb.AppendLine("            {");
+        sb.AppendLine($"                arg{index} = ({safeType}?)await deserializer.DeserializeAsync(content.AsStream(), typeof({safeType}));");
+        sb.AppendLine("            }");
+        sb.AppendLine("            catch (Exception e)");
+        sb.AppendLine("            {");
+        sb.AppendLine("                throw new ProviderException(ResponseStatus.BadRequest, \"Failed to deserialize request body\", e);");
+        sb.AppendLine("            }");
         sb.AppendLine("        }");
         sb.AppendLine();
+    }
+
+    /// <summary>
+    /// Declares an argument that is assigned by the block following this
+    /// declaration. For optional arguments, this block is skipped if the
+    /// client did not send any content.
+    /// </summary>
+    private static void AppendBodyDeclaration(this StringBuilder sb, OperationArgument argument, int index)
+    {
+        sb.AppendLine($"        {CompilationUtil.GetQualifiedName(argument.Type, false)}? arg{index} = null;");
+        sb.AppendLine();
+
+        if (argument.IsOptional)
+        {
+            sb.AppendLine("        if (ArgumentProvider.HasContent(request))");
+        }
     }
 
     private static void AppendInjectedArgument(this StringBuilder sb, OperationArgument argument, int index)
@@ -146,7 +168,11 @@ public static class CodeProviderArgumentExtensions
 
         declarations.AppendDeclaration(argument, index);
 
-        sb.AppendLine($"        {safeType}? arg{index} = ({safeType}?)await ArgumentProvider.GetBodyArgumentAsync(request, BodyArg{index}Name, typeof({safeType}), registry);");
+        sb.AppendBodyDeclaration(argument, index);
+
+        sb.AppendLine("        {");
+        sb.AppendLine($"            arg{index} = ({safeType}?)await ArgumentProvider.GetBodyArgumentAsync(request, BodyArg{index}Name, typeof({safeType}), registry);");
+        sb.AppendLine("        }");
         sb.AppendLine();
     }
 
