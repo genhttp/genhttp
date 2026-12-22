@@ -1,4 +1,5 @@
 ﻿using System.Net;
+using System.Net.Http.Json;
 
 using GenHTTP.Api.Content;
 using GenHTTP.Api.Infrastructure;
@@ -34,6 +35,34 @@ public class ProtocolTests
             Assert.IsTrue(response.Headers.Contains("Alt-Svc"));
 
             AssertX.Contains("h3", response.Headers.GetValues("Alt-Svc").First());
+        }
+        finally
+        {
+            await host.DisposeAsync();
+        }
+    }
+
+    [TestMethod]
+    public async Task TestHttp2BodyWithoutLength()
+    {
+        if (!Engines.KestrelEnabled()) return;
+
+        var logic = Inline.Create().Post((List<int>? items) => items?.Count ?? -1);
+
+        using var client = GetClient();
+
+        var (host, url) = await GetHostAsync(logic);
+
+        try
+        {
+            // the length of JSON content is not known upfront and HTTP/2 has no transfer encoding,
+            // so there is no header that would announce this body
+            using var response = await client.PostAsync(url, JsonContent.Create(new List<int> { 1, 2, 3 }));
+
+            await response.AssertStatusAsync(HttpStatusCode.OK);
+
+            Assert.AreEqual(HttpVersion.Version20, response.Version);
+            Assert.AreEqual("3", await response.GetContentAsync());
         }
         finally
         {

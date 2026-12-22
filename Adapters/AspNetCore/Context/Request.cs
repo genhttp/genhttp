@@ -109,8 +109,14 @@ public sealed class Request : IRequest
 
         var headers = Header.Headers;
 
-        _hasBody = headers.ContainsKey(KnownHeaders.ContentLength) || headers.ContainsKey(KnownHeaders.TransferEncoding);
+        _hasBody = headers.ContainsKey(KnownHeaders.ContentLength) || headers.ContainsKey(KnownHeaders.TransferEncoding) || HasUnannouncedBody(features);
     }
+
+    /// <summary>
+    /// Clients using HTTP/2 or HTTP/3 may send a body without announcing it in the headers.
+    /// </summary>
+    private bool HasUnannouncedBody(IFeatureCollection features)
+        => _header.Protocol != HttpProtocol.Http11 && features.Get<IHttpRequestBodyDetectionFeature>()?.CanHaveBody == true;
 
     #endregion
 

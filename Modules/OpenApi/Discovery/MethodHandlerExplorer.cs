@@ -91,21 +91,21 @@ public sealed partial class MethodHandlerExplorer : IApiExplorer
                     {
                         if (requestMethod != RequestMethod.Get)
                         {
-                            operation.RequestBody = GetRequestBody(new BodyDescription(schemata.GetOrCreateSchema(typeof(string), methodHandler.Registry.Serialization), ["text/plain"]), description);
+                            operation.RequestBody = GetRequestBody(new BodyDescription(schemata.GetOrCreateSchema(typeof(string), methodHandler.Registry.Serialization), ["text/plain"]), description, !arg.Value.IsOptional);
                         }
                     }
                     else if (arg.Value.Source == OperationArgumentSource.Content)
                     {
                         if (requestMethod != RequestMethod.Get)
                         {
-                            operation.RequestBody = GetRequestBody(new BodyDescription(schemata.GetOrCreateSchema(arg.Value.Type, methodHandler.Registry.Serialization), GetFormats(methodHandler.Registry)), description);
+                            operation.RequestBody = GetRequestBody(new BodyDescription(schemata.GetOrCreateSchema(arg.Value.Type, methodHandler.Registry.Serialization), GetFormats(methodHandler.Registry)), description, !arg.Value.IsOptional);
                         }
                     }
                     else if (arg.Value.Source == OperationArgumentSource.Streamed)
                     {
                         if (requestMethod != RequestMethod.Get)
                         {
-                            operation.RequestBody = GetRequestBody(new BodyDescription(GetBinarySchema(), ["*/*"]), description);
+                            operation.RequestBody = GetRequestBody(new BodyDescription(GetBinarySchema(), ["*/*"]), description, !arg.Value.IsOptional);
                         }
                     }
                     else
@@ -362,11 +362,12 @@ public sealed partial class MethodHandlerExplorer : IApiExplorer
 
     #region Request
 
-    private static OpenApiRequestBody GetRequestBody(BodyDescription body, string? description)
+    private static OpenApiRequestBody GetRequestBody(BodyDescription body, string? description, bool required)
     {
         var requestBody = new OpenApiRequestBody
         {
-            Description = description
+            Description = description,
+            IsRequired = required
         };
 
         foreach (var mediaType in body.MediaTypes)
@@ -425,7 +426,7 @@ public sealed partial class MethodHandlerExplorer : IApiExplorer
 
         if (requestBody.Content.Count > 0)
         {
-            requestBody.IsRequired = true;
+            requestBody.IsRequired = inferred?.IsRequired ?? true;
             operation.RequestBody = requestBody;
         }
     }

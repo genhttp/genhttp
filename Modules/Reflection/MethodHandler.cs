@@ -228,6 +228,11 @@ public sealed class MethodHandler : IHandler
 
             if (arg != null && arg.ConsumesBody == consumingBody)
             {
+                if (consumingBody && arg.IsOptional && !ArgumentProvider.HasContent(request))
+                {
+                    continue;
+                }
+
                 values[i] = arg.Source switch
                 {
                     OperationArgumentSource.Injected => await ArgumentProvider.GetInjectedArgumentAsync(request, this, arg, Registry),

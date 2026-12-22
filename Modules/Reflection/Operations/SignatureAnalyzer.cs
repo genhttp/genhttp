@@ -27,7 +27,7 @@ public static class SignatureAnalyzer
 
             if (pathIndex != null)
             {
-                result.Add(name, new(name, param.ParameterType, OperationArgumentSource.Path, GetDefaultValue(param), pathIndex));
+                result.Add(name, CreateArgument(name, param, OperationArgumentSource.Path, pathIndex));
                 continue;
             }
 
@@ -63,8 +63,21 @@ public static class SignatureAnalyzer
         return result;
     }
 
-    private static OperationArgument CreateArgument(string name, ParameterInfo param, OperationArgumentSource source)
-        => new(name, param.ParameterType, source, GetDefaultValue(param));
+    private static OperationArgument CreateArgument(string name, ParameterInfo param, OperationArgumentSource source, int? pathIndex = null)
+        => new(name, param.ParameterType, source, GetDefaultValue(param), pathIndex)
+        {
+            IsOptional = param.HasDefaultValue || IsNullable(param)
+        };
+
+    private static bool IsNullable(ParameterInfo param)
+    {
+        if (param.ParameterType.IsValueType)
+        {
+            return param.CheckNullable();
+        }
+
+        return new NullabilityInfoContext().Create(param).WriteState == NullabilityState.Nullable;
+    }
 
     private static object? GetDefaultValue(ParameterInfo param)
     {

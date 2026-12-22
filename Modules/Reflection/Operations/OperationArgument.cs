@@ -71,6 +71,16 @@ public sealed class OperationArgument
     public object? DefaultValue { get; }
 
     /// <summary>
+    /// True, if the parameter is nullable or declares a default value,
+    /// so the client does not need to supply a value.
+    /// </summary>
+    /// <remarks>
+    /// Reference types are only considered to be nullable if they are explicitly
+    /// annotated (e.g. <c>MyClass?</c>).
+    /// </remarks>
+    public bool IsOptional { get; init; }
+
+    /// <summary>
     /// True, if the argument is read from the request body.
     /// </summary>
     /// <remarks>

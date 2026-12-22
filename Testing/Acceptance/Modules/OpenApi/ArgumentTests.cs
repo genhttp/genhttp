@@ -1,4 +1,5 @@
-﻿using GenHTTP.Api.Infrastructure;
+﻿using GenHTTP.Api.Content.Documentation;
+using GenHTTP.Api.Infrastructure;
 using GenHTTP.Api.Protocol;
 
 using GenHTTP.Modules.Functional;
@@ -64,6 +65,21 @@ public class ArgumentTests
 
         Assert.IsTrue(operation.RequestBody?.Content?.ContainsKey("application/json") ?? false);
         Assert.IsTrue(operation.RequestBody?.Content?.ContainsKey("text/xml") ?? false);
+
+        Assert.IsTrue(operation.RequestBody?.Required);
+    }
+
+    [TestMethod]
+    [MultiEngineTest]
+    public async Task TestOptionalBodyParam(ServerEngine engine)
+    {
+        var api = Inline.Create()
+                        .Post("/users/filter", [RequestBody("The filter to apply")] (HashSet<int>? items) => items?.Count ?? 0);
+
+        var (_, operation) = await Extensions.GetOperationAsync(engine, api);
+
+        Assert.AreEqual("The filter to apply", operation.RequestBody?.Description);
+        Assert.IsFalse(operation.RequestBody?.Required);
     }
 
     [TestMethod]
