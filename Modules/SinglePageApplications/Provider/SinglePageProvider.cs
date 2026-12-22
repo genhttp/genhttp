@@ -50,6 +50,14 @@ public sealed class SinglePageProvider : IHandler
     {
         var header = request.Header;
         
+        var method = header.Method;
+
+        if (method != RequestMethod.Get && method != RequestMethod.Head)
+        {
+            // early exit to avoid the body allocation issue
+            return null;
+        }
+        
         var target = header.Target;
         
         if (target.Current == null)
@@ -65,11 +73,9 @@ public sealed class SinglePageProvider : IHandler
         {
             target.DenyPathTraversal();
             
-            var method = header.Method;
-            
             var result = await Resources.HandleAsync(request);
             
-            if (result == null && (method == RequestMethod.Get || method == RequestMethod.Head))
+            if (result == null)
             {
                 var index = await GetIndex();
 
