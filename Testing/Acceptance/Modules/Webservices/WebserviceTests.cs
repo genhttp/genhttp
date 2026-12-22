@@ -96,6 +96,12 @@ public sealed class WebserviceTests
         [ResourceMethod("enum")]
         public TestEnum Enum(TestEnum input) => input;
 
+        [ResourceMethod("char")]
+        public char Char(char input) => input;
+
+        [ResourceMethod("char-at")]
+        public char CharAt(string text, int index) => text[index];
+
         [ResourceMethod("nullable")]
         public int? Nullable(int? input) => input;
 
@@ -133,6 +139,28 @@ public sealed class WebserviceTests
     public async Task TestEnums(ServerEngine engine, ExecutionMode mode)
     {
         await WithResponse(engine, mode, "enum?input=One", async r => Assert.AreEqual("One", await r.GetContentAsync()));
+    }
+
+    [TestMethod]
+    [MultiEngineFrameworkTest]
+    public async Task TestCharacters(ServerEngine engine, ExecutionMode mode)
+    {
+        await WithResponse(engine, mode, "char?input=a", async r => Assert.AreEqual("a", await r.GetContentAsync()));
+        await WithResponse(engine, mode, "char?input=%C3%A4", async r => Assert.AreEqual("ä", await r.GetContentAsync()));
+
+        // half of an emoji cannot be encoded and is replaced, as it would be in a string
+        await WithResponse(engine, mode, "char-at?text=%F0%9F%98%80&index=0", async r => Assert.AreEqual("\uFFFD", await r.GetContentAsync()));
+    }
+
+    [TestMethod]
+    [MultiEngineFrameworkTest]
+    public async Task TestInvalidCharacters(ServerEngine engine, ExecutionMode mode)
+    {
+        // several characters, a character that needs two UTF-16 code units, malformed UTF-8
+        foreach (var input in new[] { "ab", "%F0%9F%98%80", "%E4" })
+        {
+            await WithResponse(engine, mode, $"char?input={input}", async r => await r.AssertStatusAsync(HttpStatusCode.BadRequest));
+        }
     }
 
     [TestMethod]

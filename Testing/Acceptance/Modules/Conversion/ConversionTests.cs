@@ -61,6 +61,13 @@ public sealed class ConversionTests
         public EnumData Enum { get; set; }
     }
 
+    private class CharacterData
+    {
+
+        public char Character { get; set; }
+
+    }
+
     private enum EnumData { One, Two }
 
 #pragma warning restore CS0649
@@ -114,6 +121,10 @@ public sealed class ConversionTests
     [TestMethod]
     [MultiEngineTest]
     public async Task TestFormTypeSerialization(ServerEngine engine) => await RunTest<FormFormat, TypedData>("Boolean=1&Double=0.2&String=Test&Enum=One", engine);
+
+    [TestMethod]
+    [MultiEngineTest]
+    public async Task TestFormCharacterSerialization(ServerEngine engine) => await RunTest<FormFormat, CharacterData>("Character=a", engine);
 
     [TestMethod]
     [MultiEngineTest]

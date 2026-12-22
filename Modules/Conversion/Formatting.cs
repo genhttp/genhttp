@@ -18,7 +18,8 @@ public static class Formatting
                                                                       .Add<EnumFormatter>()
                                                                       .Add<BoolFormatter>()
                                                                       .Add<DateFormatter>()
-                                                                      .Add<FormattableFormatter>();
+                                                                      .Add<FormattableFormatter>()
+                                                                      .Add<CharFormatter>();
 
     /// <summary>
     /// Creates an empty formatter registry that can be extended
