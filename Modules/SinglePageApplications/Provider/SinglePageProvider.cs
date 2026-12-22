@@ -65,7 +65,7 @@ public sealed class SinglePageProvider : IHandler
             
             var result = await Resources.HandleAsync(request);
 
-            if (result == null)
+            if (result == null && (request.Header.Method == RequestMethod.Get || request.Header.Method == RequestMethod.Head))
             {
                 var index = await GetIndex();
 

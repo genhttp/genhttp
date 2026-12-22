@@ -42,7 +42,7 @@ public sealed class SinglePageBuilder : IHandlerBuilder<SinglePageBuilder>
     }
 
     /// <summary>
-    /// If enabled, the server will serve the SPA index for
+    /// If enabled, GET and HEAD requests will be answered with the SPA index for
     /// every unknown route, which enables path based routing.
     /// </summary>
     public SinglePageBuilder ServerSideRouting()
