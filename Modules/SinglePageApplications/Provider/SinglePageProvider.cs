@@ -3,7 +3,6 @@ using GenHTTP.Api.Content.IO;
 using GenHTTP.Api.Infrastructure;
 using GenHTTP.Api.Protocol;
 
-using GenHTTP.Modules.Files;
 using GenHTTP.Modules.IO;
 
 namespace GenHTTP.Modules.SinglePageApplications.Provider;
@@ -33,11 +32,6 @@ public sealed class SinglePageProvider : IHandler
     #endregion
 
     #region Initialization
-
-    public SinglePageProvider(IResourceTree tree, bool serverSideRouting) : this(tree, Assets.From(tree).Build(), serverSideRouting, true)
-    {
-
-    }
 
     internal SinglePageProvider(IResourceTree tree, IHandler resources, bool serverSideRouting, bool ignoreFiles)
     {
@@ -78,8 +72,7 @@ public sealed class SinglePageProvider : IHandler
         {
             target.DenyPathTraversal();
 
-            // resolving a resource may advance the target
-            var root = target.Current.Value;
+            var segment = target.Current.Value;
 
             var result = await Resources.HandleAsync(request);
             
@@ -87,7 +80,7 @@ public sealed class SinglePageProvider : IHandler
             {
                 var index = await GetIndex();
 
-                if (index != null && ServerSideRouting && IsRoute(request, root))
+                if (index != null && ServerSideRouting && (!IgnoreFiles || IsRoute(request, segment)))
                 {
                     return await index.HandleAsync(request);
                 }
@@ -99,14 +92,16 @@ public sealed class SinglePageProvider : IHandler
         return null;
     }
 
-    private bool IsRoute(IRequest request, PathSegment root)
-        => !IgnoreFiles || (root != WellKnown && !IsFile(request.Header.Path.Bytes));
+    private static bool IsRoute(IRequest request, PathSegment segment)
+        => segment != WellKnown && !IsFile(request.Header.Path);
 
-    private static bool IsFile(ReadOnlyMemory<byte> path)
+    private static bool IsFile(ByteString path)
     {
-        var start = path.Span.LastIndexOf((byte)'/') + 1;
+        var bytes = path.Bytes;
+        
+        var start = bytes.Span.LastIndexOf((byte)'/') + 1;
 
-        var name = PercentEncoding.Decode(path[start..]).Span;
+        var name = PercentEncoding.Decode(bytes[start..]).Span;
 
         var dot = name.LastIndexOf((byte)'.');
 
