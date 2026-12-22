@@ -48,7 +48,9 @@ public sealed class SinglePageProvider : IHandler
 
     public async ValueTask<IResponse?> HandleAsync(IRequest request)
     {
-        var target = request.Header.Target;
+        var header = request.Header;
+        
+        var target = header.Target;
         
         if (target.Current == null)
         {
@@ -63,9 +65,11 @@ public sealed class SinglePageProvider : IHandler
         {
             target.DenyPathTraversal();
             
+            var method = header.Method;
+            
             var result = await Resources.HandleAsync(request);
-
-            if (result == null && (request.Header.Method == RequestMethod.Get || request.Header.Method == RequestMethod.Head))
+            
+            if (result == null && (method == RequestMethod.Get || method == RequestMethod.Head))
             {
                 var index = await GetIndex();
 
