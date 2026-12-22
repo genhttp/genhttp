@@ -16,6 +16,8 @@ public sealed class SinglePageProvider : IHandler
         new("index.htm")
     ];
 
+    private static readonly PathSegment WellKnown = new(".well-known");
+
     private IHandler? _index;
 
     #region Get-/Setters
@@ -26,20 +28,23 @@ public sealed class SinglePageProvider : IHandler
 
     private bool ServerSideRouting { get; }
 
+    private bool IgnoreFiles { get; }
+
     #endregion
 
     #region Initialization
 
-    public SinglePageProvider(IResourceTree tree, bool serverSideRouting) : this(tree, Assets.From(tree).Build(), serverSideRouting)
+    public SinglePageProvider(IResourceTree tree, bool serverSideRouting) : this(tree, Assets.From(tree).Build(), serverSideRouting, true)
     {
 
     }
 
-    internal SinglePageProvider(IResourceTree tree, IHandler resources, bool serverSideRouting)
+    internal SinglePageProvider(IResourceTree tree, IHandler resources, bool serverSideRouting, bool ignoreFiles)
     {
         Tree = tree;
         Resources = resources;
         ServerSideRouting = serverSideRouting;
+        IgnoreFiles = ignoreFiles;
     }
 
     #endregion
@@ -72,14 +77,17 @@ public sealed class SinglePageProvider : IHandler
         else
         {
             target.DenyPathTraversal();
-            
+
+            // resolving a resource may advance the target
+            var root = target.Current.Value;
+
             var result = await Resources.HandleAsync(request);
             
             if (result == null)
             {
                 var index = await GetIndex();
 
-                if (index != null && ServerSideRouting)
+                if (index != null && ServerSideRouting && IsRoute(request, root))
                 {
                     return await index.HandleAsync(request);
                 }
@@ -89,6 +97,20 @@ public sealed class SinglePageProvider : IHandler
         }
 
         return null;
+    }
+
+    private bool IsRoute(IRequest request, PathSegment root)
+        => !IgnoreFiles || (root != WellKnown && !IsFile(request.Header.Path.Bytes));
+
+    private static bool IsFile(ReadOnlyMemory<byte> path)
+    {
+        var start = path.Span.LastIndexOf((byte)'/') + 1;
+
+        var name = PercentEncoding.Decode(path[start..]).Span;
+
+        var dot = name.LastIndexOf((byte)'.');
+
+        return dot >= 0 && dot < name.Length - 1;
     }
 
     private async ValueTask<IHandler?> GetIndex()
