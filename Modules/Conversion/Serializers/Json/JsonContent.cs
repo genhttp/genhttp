@@ -1,4 +1,5 @@
 ﻿using System.Buffers;
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 
 using GenHTTP.Api.Protocol;
@@ -32,7 +33,7 @@ public sealed class JsonContent : PooledContent<JsonContent>, IResponseContent
 
     private object Data { get; set; }
 
-    private JsonSerializerOptions SerializerOptions { get; set; }
+    private JsonSerializerOptions? SerializerOptions { get; set; }
 
     #endregion
     
@@ -44,9 +45,14 @@ public sealed class JsonContent : PooledContent<JsonContent>, IResponseContent
         SerializerOptions = serializerOptions;
     }
 
+    private JsonContent()
+    {
+        Data = NoData;
+    }
+
     internal static JsonContent Rent(object data, JsonSerializerOptions serializerOptions)
     {
-        var content = FromPool(static () => new JsonContent(NoData, JsonSerializerOptions.Default));
+        var content = FromPool(static () => new JsonContent());
 
         content.Data = data;
         content.SerializerOptions = serializerOptions;
@@ -65,6 +71,8 @@ public sealed class JsonContent : PooledContent<JsonContent>, IResponseContent
         await JsonSerializer.SerializeAsync(target, Data, Data.GetType(), SerializerOptions);
     }
 
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "Uses the resolver of the given options, applications without reflection need to provide a source generated one")]
+    [UnconditionalSuppressMessage("AOT", "IL3050", Justification = "Uses the resolver of the given options, applications without reflection need to provide a source generated one")]
     public ValueTask WriteAsync(IResponseSink sink)
     {
         var writer = RentWriter(sink.Writer);
@@ -107,7 +115,7 @@ public sealed class JsonContent : PooledContent<JsonContent>, IResponseContent
     protected override void Reset()
     {
         Data = NoData;
-        SerializerOptions = JsonSerializerOptions.Default;
+        SerializerOptions = null;
     }
 
     #endregion

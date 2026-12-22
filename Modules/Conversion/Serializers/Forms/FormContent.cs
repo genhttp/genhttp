@@ -1,4 +1,5 @@
 ﻿using System.Collections.Specialized;
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Web;
 using GenHTTP.Api.Protocol;
@@ -58,6 +59,7 @@ public sealed class FormContent : PooledContent<FormContent>, IResponseContent
 
     public ValueTask WriteAsync(IResponseSink sink) => WriteAsync(sink.Stream);
 
+    [UnconditionalSuppressMessage("Trimming", "IL2075", Justification = "Only writes the members that are available, trimmed applications need to preserve those of their response types")]
     public async ValueTask WriteAsync(Stream target)
     {
         await using var writer = new StreamWriter(target, System.Text.Encoding.UTF8, 4096, true);

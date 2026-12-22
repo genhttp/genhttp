@@ -1,4 +1,5 @@
-﻿using System.Reflection;
+﻿using System.Diagnostics.CodeAnalysis;
+using System.Reflection;
 using System.Web;
 
 using GenHTTP.Api.Content;
@@ -33,7 +34,7 @@ public sealed class FormFormat : ISerializationFormat
 
     #region Functionality
 
-    public async ValueTask<object?> DeserializeAsync(Stream stream, Type type)
+    public async ValueTask<object?> DeserializeAsync(Stream stream, [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] Type type)
     {
         using var reader = new StreamReader(stream);
 

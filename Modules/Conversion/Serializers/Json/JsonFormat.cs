@@ -1,4 +1,5 @@
-﻿using System.Text.Json;
+﻿using System.Diagnostics.CodeAnalysis;
+using System.Text.Json;
 using System.Text.Json.Serialization;
 
 using GenHTTP.Api.Protocol;
@@ -39,7 +40,9 @@ public sealed class JsonFormat : ISerializationFormat
     /// <returns>The cloned JSON serializer options</returns>
     public static JsonSerializerOptions GetDefaultOptions() => new(DefaultOptions);
 
-    public ValueTask<object?> DeserializeAsync(Stream stream, Type type) => JsonSerializer.DeserializeAsync(stream, type, Options);
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "Uses the resolver of the given options, applications without reflection need to provide a source generated one")]
+    [UnconditionalSuppressMessage("AOT", "IL3050", Justification = "Uses the resolver of the given options, applications without reflection need to provide a source generated one")]
+    public ValueTask<object?> DeserializeAsync(Stream stream, [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] Type type) => JsonSerializer.DeserializeAsync(stream, type, Options);
 
     public ValueTask<IResponseBuilder> SerializeAsync(IRequest request, object response)
     {
