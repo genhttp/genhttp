@@ -13,7 +13,7 @@ namespace GenHTTP.Testing.Acceptance;
 public class MultiEngineTestAttribute : Attribute, ITestDataSource
 {
     
-    private static readonly bool IoxideSupported = RuntimeInformation.IsOSPlatform(OSPlatform.Linux);
+    private static readonly bool LinuxOnlySupported = RuntimeInformation.IsOSPlatform(OSPlatform.Linux);
 
     public IEnumerable<object[]> GetData(MethodInfo methodInfo)
     {
@@ -27,9 +27,10 @@ public class MultiEngineTestAttribute : Attribute, ITestDataSource
                 new object[] { ServerEngine.Kestrel }
             };
 
-            if (IoxideSupported)
+            if (LinuxOnlySupported)
             {
                 engines.Add([ServerEngine.Ioxide]);
+                engines.Add([ServerEngine.Boring]);
             }
 
             return engines;
@@ -37,9 +38,9 @@ public class MultiEngineTestAttribute : Attribute, ITestDataSource
 
         if (Enum.TryParse(engine, out ServerEngine found))
         {
-            if (found == ServerEngine.Ioxide && !IoxideSupported)
+            if (found is ServerEngine.Ioxide or ServerEngine.Boring && !LinuxOnlySupported)
             {
-                throw new InvalidOperationException("The ioxide engine is Linux-only and cannot be tested on this platform");
+                throw new InvalidOperationException($"The {found} engine is Linux-only and cannot be tested on this platform");
             }
 
             return new List<object[]>
