@@ -51,6 +51,79 @@ public sealed class SinglePageTests
 
     [TestMethod]
     [MultiEngineTest]
+    public async Task TestMissingFilesAreNotRouted(ServerEngine engine)
+    {
+        var root = CreateRoot();
+
+        await FileUtil.WriteTextAsync(Path.Combine(root, "index.html"), "This is the index!");
+
+        var spa = SinglePageApplication.From(ResourceTree.FromDirectory(root))
+                                       .ServerSideRouting();
+
+        await using var runner = await TestHost.RunAsync(spa, engine: engine);
+
+        using var robots = await runner.GetResponseAsync("/robots.txt");
+
+        await robots.AssertStatusAsync(HttpStatusCode.NotFound);
+
+        using var script = await runner.GetResponseAsync("/assets/app.js");
+
+        await script.AssertStatusAsync(HttpStatusCode.NotFound);
+
+        using var route = await runner.GetResponseAsync("/packages/GenHTTP.Core/versions");
+
+        await route.AssertStatusAsync(HttpStatusCode.OK);
+        Assert.AreEqual("This is the index!", await route.GetContentAsync());
+    }
+
+    [TestMethod]
+    [MultiEngineTest]
+    public async Task TestMissingWellKnownResourcesAreNotRouted(ServerEngine engine)
+    {
+        var root = CreateRoot();
+
+        await FileUtil.WriteTextAsync(Path.Combine(root, "index.html"), "This is the index!");
+
+        Directory.CreateDirectory(Path.Combine(root, ".well-known"));
+
+        await FileUtil.WriteTextAsync(Path.Combine(root, ".well-known", "security.txt"), "Contact: mailto:security@example.com");
+
+        var spa = SinglePageApplication.From(ResourceTree.FromDirectory(root))
+                                       .ServerSideRouting();
+
+        await using var runner = await TestHost.RunAsync(spa, engine: engine);
+
+        using var existing = await runner.GetResponseAsync("/.well-known/security.txt");
+
+        await existing.AssertStatusAsync(HttpStatusCode.OK);
+        Assert.AreEqual("Contact: mailto:security@example.com", await existing.GetContentAsync());
+
+        using var missing = await runner.GetResponseAsync("/.well-known/openid-configuration");
+
+        await missing.AssertStatusAsync(HttpStatusCode.NotFound);
+    }
+
+    [TestMethod]
+    [MultiEngineTest]
+    public async Task TestRoutesWithDots(ServerEngine engine)
+    {
+        var root = CreateRoot();
+
+        await FileUtil.WriteTextAsync(Path.Combine(root, "index.html"), "This is the index!");
+
+        var spa = SinglePageApplication.From(ResourceTree.FromDirectory(root))
+                                       .ServerSideRouting(ignoreFiles: false);
+
+        await using var runner = await TestHost.RunAsync(spa, engine: engine);
+
+        using var route = await runner.GetResponseAsync("/users/john.doe");
+
+        await route.AssertStatusAsync(HttpStatusCode.OK);
+        Assert.AreEqual("This is the index!", await route.GetContentAsync());
+    }
+
+    [TestMethod]
+    [MultiEngineTest]
     public async Task TestNoIndex(ServerEngine engine)
     {
         await using var runner = await TestHost.RunAsync(SinglePageApplication.From(ResourceTree.FromDirectory(CreateRoot())), engine: engine);

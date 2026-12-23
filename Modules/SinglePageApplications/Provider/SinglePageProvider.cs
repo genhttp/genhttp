@@ -3,7 +3,6 @@ using GenHTTP.Api.Content.IO;
 using GenHTTP.Api.Infrastructure;
 using GenHTTP.Api.Protocol;
 
-using GenHTTP.Modules.Files;
 using GenHTTP.Modules.IO;
 
 namespace GenHTTP.Modules.SinglePageApplications.Provider;
@@ -16,6 +15,8 @@ public sealed class SinglePageProvider : IHandler
         new("index.htm")
     ];
 
+    private static readonly PathSegment WellKnown = new(".well-known");
+
     private IHandler? _index;
 
     #region Get-/Setters
@@ -26,20 +27,18 @@ public sealed class SinglePageProvider : IHandler
 
     private bool ServerSideRouting { get; }
 
+    private bool IgnoreFiles { get; }
+
     #endregion
 
     #region Initialization
 
-    public SinglePageProvider(IResourceTree tree, bool serverSideRouting) : this(tree, Assets.From(tree).Build(), serverSideRouting)
-    {
-
-    }
-
-    internal SinglePageProvider(IResourceTree tree, IHandler resources, bool serverSideRouting)
+    internal SinglePageProvider(IResourceTree tree, IHandler resources, bool serverSideRouting, bool ignoreFiles)
     {
         Tree = tree;
         Resources = resources;
         ServerSideRouting = serverSideRouting;
+        IgnoreFiles = ignoreFiles;
     }
 
     #endregion
@@ -72,14 +71,16 @@ public sealed class SinglePageProvider : IHandler
         else
         {
             target.DenyPathTraversal();
-            
+
+            var segment = target.Current.Value;
+
             var result = await Resources.HandleAsync(request);
             
             if (result == null)
             {
                 var index = await GetIndex();
 
-                if (index != null && ServerSideRouting)
+                if (index != null && ServerSideRouting && (!IgnoreFiles || IsRoute(request, segment)))
                 {
                     return await index.HandleAsync(request);
                 }
@@ -89,6 +90,22 @@ public sealed class SinglePageProvider : IHandler
         }
 
         return null;
+    }
+
+    private static bool IsRoute(IRequest request, PathSegment segment)
+        => segment != WellKnown && !IsFile(request.Header.Path);
+
+    private static bool IsFile(ByteString path)
+    {
+        var bytes = path.Bytes;
+        
+        var start = bytes.Span.LastIndexOf((byte)'/') + 1;
+
+        var name = PercentEncoding.Decode(bytes[start..]).Span;
+
+        var dot = name.LastIndexOf((byte)'.');
+
+        return dot >= 0 && dot < name.Length - 1;
     }
 
     private async ValueTask<IHandler?> GetIndex()
