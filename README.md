@@ -75,7 +75,7 @@ and projects, GenHTTP provides additional support options [on request](https://g
 To build the server from source, clone this repository and run the playground project launcher for .NET 11:
 
 ```sh
-git clone https://github.com/Kaliumhexacyanoferrat/GenHTTP.git
+git clone https://github.com/genhttp/genhttp.git
 cd ./GenHTTP/Playground
 dotnet run
 ```

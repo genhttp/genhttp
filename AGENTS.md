@@ -333,7 +333,7 @@ Release notes are written from the milestone, in this shape:
   `Performance`, `Misc`, `Thanks`.
 - One bullet per change, in a single line, written for users and starting with a verb: "Fix ...",
   "Allow ...", "Added ...". End it with the link to the issue, or to the PR if there is no issue:
-  `([#979](https://github.com/Kaliumhexacyanoferrat/GenHTTP/pull/979))`. Several PRs for one change
+  `([#979](https://github.com/genhttp/genhttp/pull/979))`. Several PRs for one change
   share a bullet.
 - Link new features to their page on genhttp.org if the maintainer has written one.
 - Credit outside contributors on their bullet (`by @user`) and list contributors and issue reporters
