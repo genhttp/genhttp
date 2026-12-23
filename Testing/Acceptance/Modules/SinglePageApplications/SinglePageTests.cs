@@ -144,6 +144,32 @@ public sealed class SinglePageTests
 
     [TestMethod]
     [MultiEngineTest]
+    public async Task TestOnlyGetAndHeadAreRouted(ServerEngine engine)
+    {
+        var root = CreateRoot();
+
+        await FileUtil.WriteTextAsync(Path.Combine(root, "index.html"), "This is the index!");
+
+        var spa = SinglePageApplication.From(ResourceTree.FromDirectory(root))
+                                       .ServerSideRouting();
+
+        await using var runner = await TestHost.RunAsync(spa, engine: engine);
+
+        using var headRequest = runner.GetRequest("/users/42", HttpMethod.Head);
+
+        using var head = await runner.GetResponseAsync(headRequest);
+
+        await head.AssertStatusAsync(HttpStatusCode.OK);
+
+        using var postRequest = runner.GetRequest("/users/42", HttpMethod.Post);
+
+        using var post = await runner.GetResponseAsync(postRequest);
+
+        await post.AssertStatusAsync(HttpStatusCode.NotFound);
+    }
+
+    [TestMethod]
+    [MultiEngineTest]
     public async Task TestDirectoryNoFile(ServerEngine engine)
     {
         var root = CreateRoot();
