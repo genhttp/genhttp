@@ -9,7 +9,7 @@ as your work has finished, create a pull request to allow a maintainer to review
 branch.
 
 If you need some inspiration for your first contribution, have a look at the issues labeled
-as [good first issues](https://github.com/Kaliumhexacyanoferrat/GenHTTP/issues?q=is%3Aopen+is%3Aissue+label%3A%22good+first+issue%22).
+as [good first issues](https://github.com/genhttp/genhttp/issues?q=is%3Aopen+is%3Aissue+label%3A%22good+first+issue%22).
 
 For larger changes or new features, please open an issue first so that the approach can be discussed before
 you invest time into the implementation.

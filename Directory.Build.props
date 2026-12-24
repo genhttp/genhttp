@@ -22,7 +22,7 @@
         <PackageIcon>icon.png</PackageIcon>
 
         <RepositoryType>git</RepositoryType>
-        <RepositoryUrl>https://github.com/Kaliumhexacyanoferrat/GenHTTP</RepositoryUrl>
+        <RepositoryUrl>https://github.com/genhttp/genhttp</RepositoryUrl>
         <PublishRepositoryUrl>true</PublishRepositoryUrl>
 
         <IncludeSymbols>true</IncludeSymbols>
