@@ -31,9 +31,17 @@ public sealed class ComplianceConcern(IHandler content) : IConcern
 
         if (header.Method == RequestMethod.Get || header.Method == RequestMethod.Head)
         {
-            if (header.Headers.ContainsKey(KnownHeaders.ContentLength) || header.Headers.ContainsKey(KnownHeaders.TransferEncoding))
+            var headers = header.Headers;
+
+            for (var i = 0; i < headers.Count; i++)
             {
-                throw new ProviderException(ResponseStatus.BadRequest, "GET/HEAD requests must not contain a body");
+                var entry = headers.GetMemoryEntry(i);
+
+                if (entry.Key == KnownHeaders.TransferEncoding
+                    || (entry.Key == KnownHeaders.ContentLength && !entry.Value.Span.SequenceEqual("0"u8)))
+                {
+                    throw new ProviderException(ResponseStatus.BadRequest, "GET/HEAD requests must not contain a body");
+                }
             }
         }
 

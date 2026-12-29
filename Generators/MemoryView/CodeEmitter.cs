@@ -154,15 +154,8 @@ internal static class CodeEmitter
         // Case-insensitive memory comparison
         // ─────────────────────────────────────────────────────────────────────
 
-        sb.AppendLine($"{indent}[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]");
         sb.AppendLine($"{indent}private static bool EqualsIgnoreCase(global::System.ReadOnlySpan<byte> a, global::System.ReadOnlySpan<byte> b)");
         sb.AppendLine($"{indent}{{");
-        sb.AppendLine($"{indent}    if (a.Length != b.Length)");
-        sb.AppendLine($"{indent}    {{");
-        sb.AppendLine($"{indent}        return false;");
-        sb.AppendLine($"{indent}    }}");
-        sb.AppendLine();
-
         // Exact equality is by far the cheapest successful path.
         // SequenceEqual is vectorized by the runtime where supported.
         sb.AppendLine($"{indent}    if (a.SequenceEqual(b))");
@@ -210,7 +203,7 @@ internal static class CodeEmitter
         sb.AppendLine($"{indent}    }}");
         sb.AppendLine();
 
-        sb.AppendLine($"{indent}    return EqualsIgnoreCase({FieldName}.Span, other.{FieldName}.Span);");
+        sb.AppendLine($"{indent}    return {FieldName}.Length == other.{FieldName}.Length && EqualsIgnoreCase({FieldName}.Span, other.{FieldName}.Span);");
         sb.AppendLine($"{indent}}}");
         sb.AppendLine();
 
@@ -220,7 +213,7 @@ internal static class CodeEmitter
 
         sb.AppendLine($"{indent}[global::System.Runtime.CompilerServices.MethodImpl(global::System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]");
         sb.AppendLine($"{indent}public bool Equals(global::System.ReadOnlyMemory<byte> other)");
-        sb.AppendLine($"{indent}    => EqualsIgnoreCase({FieldName}.Span, other.Span);");
+        sb.AppendLine($"{indent}    => {FieldName}.Length == other.Length && EqualsIgnoreCase({FieldName}.Span, other.Span);");
         sb.AppendLine();
 
         // ─────────────────────────────────────────────────────────────────────
