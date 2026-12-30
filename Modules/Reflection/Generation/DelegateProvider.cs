@@ -58,6 +58,9 @@ internal static class DelegateProvider
 
         var result = compilation.Emit(ms);
 
+        // the referenced metadata is only valid as long as the assemblies are loaded
+        GC.KeepAlive(operation);
+
         if (!result.Success)
         {
             var errors = string.Join(Environment.NewLine, result.Diagnostics.Where(d => d.Severity == DiagnosticSeverity.Error));
@@ -88,33 +91,57 @@ internal static class DelegateProvider
     /// <returns>The contexts ordered by precedence, starting with the one to load the compiled code into</returns>
     private static List<AssemblyLoadContext> GetLoadContexts(Operation operation)
     {
-        IEnumerable<Type?> types =
-        [
-            operation.Method.DeclaringType,
-            .. operation.Arguments.Values.Select(a => a.Type),
-            operation.Method.ReturnType,
-            typeof(Content)
-        ];
+        var contexts = new List<AssemblyLoadContext>();
+        var visited = new HashSet<Type>();
 
-        return
-        [
-            .. types.OfType<Type>()
-                    .SelectMany(WithTypeArguments)
-                    .Select(t => AssemblyLoadContext.GetLoadContext(t.Assembly))
-                    .OfType<AssemblyLoadContext>()
-                    .Where(c => c != AssemblyLoadContext.Default)
-                    .Distinct(),
-            AssemblyLoadContext.Default
-        ];
+        AddLoadContexts(operation.Method.DeclaringType, contexts, visited);
+
+        foreach (var argument in operation.Arguments.Values)
+        {
+            AddLoadContexts(argument.Type, contexts, visited);
+        }
+
+        AddLoadContexts(operation.Method.ReturnType, contexts, visited);
+        AddLoadContexts(typeof(Content), contexts, visited);
+
+        // assemblies that cannot be unloaded must not reference those that can
+        return [.. contexts.OrderByDescending(c => c.IsCollectible), AssemblyLoadContext.Default];
     }
 
-    private static IEnumerable<Type> WithTypeArguments(Type type)
-        => type.GetGenericArguments().SelectMany(WithTypeArguments).Prepend(type);
+    private static void AddLoadContexts(Type? type, List<AssemblyLoadContext> contexts, HashSet<Type> visited)
+    {
+        if (type == null || !visited.Add(type))
+        {
+            return;
+        }
+
+        var context = AssemblyLoadContext.GetLoadContext(type.Assembly);
+
+        if (context != null && context != AssemblyLoadContext.Default)
+        {
+            if (!contexts.Contains(context))
+            {
+                contexts.Add(context);
+            }
+
+            AddLoadContexts(type.BaseType, contexts, visited);
+
+            foreach (var contract in type.GetInterfaces())
+            {
+                AddLoadContexts(contract, contexts, visited);
+            }
+        }
+
+        foreach (var argument in type.GetGenericArguments())
+        {
+            AddLoadContexts(argument, contexts, visited);
+        }
+    }
 
     private static IEnumerable<MetadataReference> GetReferences(List<AssemblyLoadContext> contexts)
         => contexts.SelectMany(c => c.Assemblies)
                    .Where(a => !a.IsDynamic)
-                   .DistinctBy(a => a.GetName().Name)
+                   .DistinctBy(a => a.GetName().Name, StringComparer.OrdinalIgnoreCase)
                    .Where(a => !a.GetName().Name!.StartsWith(InvokerPrefix, StringComparison.Ordinal))
                    .Select(a => References.GetValue(a, CreateReference))
                    .OfType<MetadataReference>();

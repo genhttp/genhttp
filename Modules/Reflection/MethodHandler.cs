@@ -91,7 +91,7 @@ public sealed class MethodHandler : IHandler
 
     private static Func<object?, ValueTask<object?>> GetUnwrapping(Type returnType)
     {
-        if (RuntimeFeature.IsDynamicCodeSupported && returnType.IsAsync())
+        if (returnType.IsAsyncVoid() || (RuntimeFeature.IsDynamicCodeSupported && returnType.IsAsync()))
         {
             return ResultUnwrapping.For(returnType);
         }

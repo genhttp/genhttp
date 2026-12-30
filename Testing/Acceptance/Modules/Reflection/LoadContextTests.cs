@@ -1,4 +1,6 @@
+using System.Linq.Expressions;
 using System.Net;
+using System.Runtime.CompilerServices;
 using System.Runtime.Loader;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
@@ -11,6 +13,9 @@ using GenHTTP.Modules.Functional;
 using GenHTTP.Modules.Layouting;
 using GenHTTP.Modules.Reflection;
 using GenHTTP.Modules.Webservices;
+
+using Microsoft.CodeAnalysis;
+using Microsoft.CodeAnalysis.CSharp;
 
 namespace GenHTTP.Testing.Acceptance.Modules.Reflection;
 
@@ -107,10 +112,53 @@ public sealed class LoadContextTests
         Assert.IsFalse(context.IsAlive);
     }
 
+    [TestMethod]
+    [MultiEngineFrameworkTest]
+    public async Task TestPluginMayUseTypesOfAnotherContext(ServerEngine engine, ExecutionMode mode)
+    {
+        var sharedImage = Compile("Shared", "public class SharedItem { public string Name { get; set; } = \"shared\"; }");
+
+        var pluginImage = Compile("Plugin", "public class Item : SharedItem { } public class Service { public Item Get() => new(); }", sharedImage);
+
+        var shared = new AssemblyLoadContext("Shared").LoadFromStream(new MemoryStream(sharedImage));
+
+        var context = new AssemblyLoadContext("Plugin", isCollectible: true);
+        context.Resolving += (_, name) => (name.Name == "Shared") ? shared : null;
+
+        var service = context.LoadFromStream(new MemoryStream(pluginImage)).GetType("Service")!;
+
+        var method = service.GetMethod("Get")!;
+
+        var logic = method.CreateDelegate(Expression.GetFuncType(method.ReturnType), Activator.CreateInstance(service));
+
+        await using var host = await TestHost.RunAsync(Inline.Create().Get(logic).ExecutionMode(mode), engine: engine);
+
+        using var response = await host.GetResponseAsync();
+
+        await response.AssertStatusAsync(HttpStatusCode.OK);
+        Assert.AreEqual("{\"name\":\"shared\"}", await response.GetContentAsync());
+    }
+
     #endregion
 
     #region Helpers
 
+    private static byte[] Compile(string name, string code, params byte[][] references)
+    {
+        var compilation = CSharpCompilation.Create(name, [CSharpSyntaxTree.ParseText(code)],
+        [
+            MetadataReference.CreateFromFile(typeof(object).Assembly.Location),
+            .. references.Select(r => MetadataReference.CreateFromImage(r))
+        ], new(OutputKind.DynamicallyLinkedLibrary));
+
+        using var image = new MemoryStream();
+
+        Assert.IsTrue(compilation.Emit(image).Success);
+
+        return image.ToArray();
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
     private static async Task<WeakReference> UsePluginAsync(TestHost host, PluginHost plugins, ExecutionMode mode)
     {
         var context = new AssemblyLoadContext("Plugin", isCollectible: true);
@@ -140,7 +188,7 @@ public sealed class LoadContextTests
         plugins.Unload();
         context.Unload();
 
-        return new WeakReference(context);
+        return new WeakReference(context, trackResurrection: true);
     }
 
     // System.Text.Json statically caches member accessors for a second and
