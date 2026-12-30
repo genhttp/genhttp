@@ -1,0 +1,25 @@
+<Project Sdk="NetWasm.Sdk/0.18.1">
+  <!-- The browser half of samples/Hosted: a NetWasm.UI app. Hosted.Server publishes it and serves it. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0-netwasm</TargetFramework>
+    <OutputType>JsModule</OutputType>
+    <NetWasmJavaScriptHosts>page</NetWasmJavaScriptHosts>
+    <NetWasmGarbageCollector>NetWasm</NetWasmGarbageCollector>
+    <AssemblyName>Demo.Client</AssemblyName>
+    <RootNamespace>Demo.Client</RootNamespace>
+    <!-- Names of exception types only, for error messages: the app reads no other type names. -->
+    <NetWasmTypeNames>ExceptionTypeNamesOnly</NetWasmTypeNames>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- NetWasm.UI, its browser host and the .nwui source generator (through the NwUi package it depends on). -->
+    <PackageReference Include="NwUi.Browser" Version="0.24.0" />
+    <!-- The browser's fetch (IFetchClient) for WeatherApi: much smaller in the Wasm than HttpClient. -->
+    <PackageReference Include="NetWasm.Browser" Version="0.18.1" />
+    <ProjectReference Include="..\Shared\Shared.csproj" />
+  </ItemGroup>
+  <ItemGroup>
+    <!-- index.html, app.mjs and the styles, at the root of the published app. -->
+    <Content Include="wwwroot\**" CopyToPublishDirectory="PreserveNewest" Link="%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>
