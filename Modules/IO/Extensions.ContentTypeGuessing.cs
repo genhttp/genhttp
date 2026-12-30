@@ -74,6 +74,9 @@ public static class ContentTypeGuessingExtensions
         {
             "mjs", ContentType.TextJavaScript
         },
+        {
+            "wasm", ContentType.ApplicationWasm
+        },
         // Images
         {
             "ico", ContentType.ImageIcon

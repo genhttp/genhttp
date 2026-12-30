@@ -1,7 +1,9 @@
 ﻿using System.Net;
 using GenHTTP.Api.Infrastructure;
+using GenHTTP.Modules.Compression.Algorithms;
 using GenHTTP.Modules.IO;
 using GenHTTP.Modules.SinglePageApplications;
+using GenHTTP.Modules.SinglePageApplications.Provider;
 using GenHTTP.Testing.Acceptance.Utilities;
 
 namespace GenHTTP.Testing.Acceptance.Modules.SinglePageApplications;
@@ -262,6 +264,66 @@ public sealed class SinglePageTests
         var app = SinglePageApplication.From(new DirectoryInfo(CreateRoot()));
 
         Chain.Works(app);
+    }
+
+    [TestMethod]
+    [MultiEngineTest]
+    public async Task TestWebAssemblyIsCompressed(ServerEngine engine)
+    {
+        var root = CreateRoot();
+
+        await File.WriteAllBytesAsync(Path.Combine(root, "app.wasm"), new byte[64 * 1024]);
+
+        await using var runner = await TestHost.RunAsync(SinglePageApplication.From(root), engine: engine);
+
+        var request = runner.GetRequest("/app.wasm");
+        request.Headers.Add("Accept-Encoding", "br");
+
+        using var response = await runner.GetResponseAsync(request);
+
+        await response.AssertStatusAsync(HttpStatusCode.OK);
+
+        Assert.AreEqual("application/wasm", response.GetContentHeader("Content-Type"));
+        Assert.AreEqual("br", response.GetContentHeader("Content-Encoding"));
+    }
+
+    [TestMethod]
+    [MultiEngineTest]
+    public Task TestPrecompressedFilesFromDirectory(ServerEngine engine)
+        => TestPrecompressedAsync(engine, SinglePageApplication.From);
+
+    [TestMethod]
+    [MultiEngineTest]
+    public Task TestPrecompressedFilesFromTree(ServerEngine engine)
+        => TestPrecompressedAsync(engine, root => SinglePageApplication.From(ResourceTree.FromDirectory(root)));
+
+    private static async Task TestPrecompressedAsync(ServerEngine engine, Func<string, SinglePageBuilder> factory)
+    {
+        var root = CreateRoot();
+
+        await File.WriteAllTextAsync(Path.Combine(root, "app.wasm"), "original");
+        await File.WriteAllTextAsync(Path.Combine(root, "app.wasm.br"), "precompressed");
+
+        var spa = factory(root).AllowPrecompressed(new BrotliAlgorithm());
+
+        await using var runner = await TestHost.RunAsync(spa, engine: engine);
+
+        var request = runner.GetRequest("/app.wasm");
+        request.Headers.Add("Accept-Encoding", "br");
+
+        using var compressed = await runner.GetResponseAsync(request);
+
+        await compressed.AssertStatusAsync(HttpStatusCode.OK);
+
+        Assert.AreEqual("application/wasm", compressed.GetContentHeader("Content-Type"));
+        Assert.AreEqual("br", compressed.GetContentHeader("Content-Encoding"));
+        Assert.AreEqual("precompressed", await compressed.GetContentAsync());
+
+        using var regular = await runner.GetResponseAsync("/app.wasm");
+
+        await regular.AssertStatusAsync(HttpStatusCode.OK);
+
+        Assert.AreEqual("original", await regular.GetContentAsync());
     }
 
     private static string CreateRoot()
