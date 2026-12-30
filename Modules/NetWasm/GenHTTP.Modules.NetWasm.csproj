@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+
+        <Description>Builds and serves C# frontends compiled to WebAssembly with NetWasm, such as NetWasm.UI apps.</Description>
+        <PackageTags>GenHTTP HTTP Webserver C# Module NetWasm WebAssembly WASM Frontend</PackageTags>
+
+    </PropertyGroup>
+
+    <ItemGroup>
+
+        <ProjectReference Include="..\..\API\General\GenHTTP.Api.csproj"/>
+
+        <ProjectReference Include="..\Authentication\GenHTTP.Modules.Authentication.csproj"/>
+        <ProjectReference Include="..\Compression\GenHTTP.Modules.Compression.csproj"/>
+        <ProjectReference Include="..\SinglePageApplications\GenHTTP.Modules.SinglePageApplications.csproj"/>
+
+    </ItemGroup>
+
+    <ItemGroup>
+
+        <!-- passes the source generator for server functions to the app -->
+        <PackageReference Include="NwUi.ServerFunctions.Server" Version="0.24.0" PrivateAssets="none" />
+
+    </ItemGroup>
+
+    <ItemGroup>
+        <None Include="buildTransitive\**" Pack="true" PackagePath="buildTransitive" />
+    </ItemGroup>
+
+</Project>

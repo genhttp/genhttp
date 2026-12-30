@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+
+        <OutputType>Exe</OutputType>
+        <TargetFramework>net11.0</TargetFramework>
+        <ImplicitUsings>enable</ImplicitUsings>
+        <AssemblyName>Demo.Server</AssemblyName>
+
+        <NetWasmClientProject>..\Client\Client.csproj</NetWasmClientProject>
+
+    </PropertyGroup>
+
+    <ItemGroup>
+
+        <ProjectReference Include="..\Shared\Shared.csproj" />
+
+        <ProjectReference Include="..\..\Engine\Internal\GenHTTP.Engine.Internal.csproj" />
+        <ProjectReference Include="..\..\Modules\NetWasm\GenHTTP.Modules.NetWasm.csproj" />
+        <ProjectReference Include="..\..\Modules\Practices\GenHTTP.Modules.Practices.csproj" />
+
+    </ItemGroup>
+
+    <!-- done by NuGet if the module is used as a package -->
+    <Import Project="..\..\Modules\NetWasm\buildTransitive\GenHTTP.Modules.NetWasm.targets" />
+
+</Project>

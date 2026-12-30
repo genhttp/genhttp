@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+        <TargetFramework>net10.0</TargetFramework>
+        <AssemblyName>Demo.Shared</AssemblyName>
+        <RootNamespace>Demo.Shared</RootNamespace>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <PackageReference Include="NwUi.ServerFunctions" Version="0.24.0" />
+    </ItemGroup>
+
+</Project>

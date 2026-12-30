@@ -1,0 +1,39 @@
+<Project>
+
+    <!-- Publishes the frontend given by NetWasmClientProject into the "client" folder of the server's output -->
+
+    <PropertyGroup Condition="'$(NetWasmClientOptimization)' == '' and '$(Configuration)' == 'Debug'">
+        <NetWasmClientOptimization>O0</NetWasmClientOptimization>
+    </PropertyGroup>
+
+    <Target Name="GenHttpPublishNetWasmClient" AfterTargets="Build" Condition="'$(NetWasmClientProject)' != ''">
+
+        <PropertyGroup>
+            <_NetWasmClient>$([MSBuild]::NormalizePath($(MSBuildProjectDirectory), $(NetWasmClientProject)))</_NetWasmClient>
+            <_NetWasmClientDir>$([MSBuild]::NormalizeDirectory($(MSBuildProjectDirectory), $(OutDir), 'client'))</_NetWasmClientDir>
+            <_NetWasmClientProperties>Configuration=$(Configuration);PublishDir=$(_NetWasmClientDir)</_NetWasmClientProperties>
+            <_NetWasmClientProperties Condition="'$(NetWasmClientOptimization)' != ''">$(_NetWasmClientProperties);NetWasmOptimization=$(NetWasmClientOptimization)</_NetWasmClientProperties>
+        </PropertyGroup>
+
+        <Error Condition="!Exists('$(_NetWasmClient)')" Text="NetWasmClientProject '$(NetWasmClientProject)' does not exist." />
+
+        <MSBuild Projects="$(_NetWasmClient)" Targets="Restore" RemoveProperties="TargetFramework;RuntimeIdentifier"
+                 Properties="Configuration=$(Configuration);MSBuildRestoreSessionId=$([System.Guid]::NewGuid())" />
+
+        <MSBuild Projects="$(_NetWasmClient)" Targets="Publish" RemoveProperties="TargetFramework;RuntimeIdentifier"
+                 Properties="$(_NetWasmClientProperties)" />
+
+    </Target>
+
+    <Target Name="_GenHttpAddNetWasmClientFiles" BeforeTargets="ComputeResolvedFilesToPublishList"
+            DependsOnTargets="GenHttpPublishNetWasmClient" Condition="'$(NetWasmClientProject)' != ''">
+
+        <ItemGroup>
+            <_NetWasmClientFile Include="$(_NetWasmClientDir)**" />
+            <ResolvedFileToPublish Include="@(_NetWasmClientFile)" CopyToPublishDirectory="PreserveNewest"
+                                   RelativePath="client\%(_NetWasmClientFile.RecursiveDir)%(_NetWasmClientFile.Filename)%(_NetWasmClientFile.Extension)" />
+        </ItemGroup>
+
+    </Target>
+
+</Project>
