@@ -62,6 +62,7 @@ public sealed class ToolsHandlerBuilder : IHandlerBuilder<ToolsHandlerBuilder>
     /// Adds the methods of the given instance annotated with <see cref="ToolAttribute" /> as tools.
     /// </summary>
     /// <param name="instance">The instance providing the tools</param>
+    [RequiresUnreferencedCode("The methods of the instance might be removed by trimming. Use Add<T>() instead or preserve its members.")]
     public ToolsHandlerBuilder Add(object instance)
     {
         _tools.AddRange(MethodToolDefinition.Discover(instance.GetType(), _ => new(instance)));
@@ -223,7 +224,7 @@ public sealed class ToolsHandlerBuilder : IHandlerBuilder<ToolsHandlerBuilder>
         return Concerns.Chain(_concerns, handler);
     }
 
-    private Func<IRequest, ValueTask<object>> GetInstanceProvider(Type type, Dictionary<Type, Func<IRequest, ValueTask<object>>> instances)
+    private Func<IRequest, ValueTask<object>> GetInstanceProvider([DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] Type type, Dictionary<Type, Func<IRequest, ValueTask<object>>> instances)
     {
         if (instances.TryGetValue(type, out var known))
         {

@@ -6,7 +6,7 @@ namespace GenHTTP.Modules.Pages.Rendering;
 
 public sealed class ServerRenderer
 {
-    private static readonly IResource ServerTemplate = Resource.FromAssembly("ServerPage.html").Build();
+    private static readonly IResource ServerTemplate = Resource.FromAssembly(typeof(ServerRenderer).Assembly, "ServerPage.html").Build();
 
     private readonly TemplateRenderer _templateRender = Renderer.From(ServerTemplate);
 

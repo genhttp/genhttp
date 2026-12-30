@@ -16,6 +16,7 @@ public sealed class ControllerBuilder : IReflectionFrameworkBuilder<ControllerBu
 {
     private readonly List<IConcernBuilder> _concerns = [];
 
+    [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicMethods | DynamicallyAccessedMemberTypes.NonPublicMethods)]
     private Type? _type;
 
     private Func<IRequest, ValueTask<object>>? _instanceProvider;
@@ -49,7 +50,7 @@ public sealed class ControllerBuilder : IReflectionFrameworkBuilder<ControllerBu
     }
 
     public ControllerBuilder Type<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] T>() where T : new()
-        => Instance(new T());
+        => Type(typeof(T), new T());
 
     public ControllerBuilder Type([DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] Type type)
     {
@@ -57,9 +58,13 @@ public sealed class ControllerBuilder : IReflectionFrameworkBuilder<ControllerBu
         return this;
     }
 
+    [RequiresUnreferencedCode("The methods of the controller might be removed by trimming. Pass its type instead (e.g. via AddController<T>()) or preserve its members.")]
     public ControllerBuilder Instance(object instance)
+        => Type(instance.GetType(), instance);
+
+    private ControllerBuilder Type([DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicMethods | DynamicallyAccessedMemberTypes.NonPublicMethods)] Type type, object instance)
     {
-        _type = instance.GetType();
+        _type = type;
         _instanceProvider = (_) => ValueTask.FromResult(instance);
 
         return this;

@@ -1,9 +1,13 @@
-﻿using GenHTTP.Api.Protocol;
+﻿using System.Diagnostics.CodeAnalysis;
+
+using GenHTTP.Api.Protocol;
+
 using YamlDotNet.Core;
 using YamlDotNet.Serialization;
 
 namespace GenHTTP.Modules.Conversion.Serializers.Yaml;
 
+[RequiresDynamicCode("YAML serialization needs to generate code at runtime.")]
 public sealed class YamlFormat : ISerializationFormat
 {
     private const int MaximumDepth = 32;
@@ -16,7 +20,7 @@ public sealed class YamlFormat : ISerializationFormat
 
     #region Functionality
 
-    public ValueTask<object?> DeserializeAsync(Stream stream, Type type)
+    public ValueTask<object?> DeserializeAsync(Stream stream, [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] Type type)
     {
         using var reader = new StreamReader(stream, leaveOpen: true);
 

@@ -1,4 +1,6 @@
-﻿using GenHTTP.Api.Content;
+﻿using System.Text.Json;
+
+using GenHTTP.Api.Content;
 using GenHTTP.Api.Infrastructure;
 using GenHTTP.Api.Protocol;
 
@@ -21,6 +23,11 @@ public sealed class EventSourceHandler : IHandler
     /// Whether idle connections are kept alive by sending empty comments.
     /// </summary>
     public bool KeepAlive { get; init; } = true;
+
+    /// <summary>
+    /// The options used to serialize data to JSON or null, if the default should be used.
+    /// </summary>
+    public JsonSerializerOptions? Serialization { get; init; }
 
     #endregion
 
@@ -55,7 +62,7 @@ public sealed class EventSourceHandler : IHandler
                           .Build();
         }
 
-        var content = new EventStream(request, lastId, Generator, Formatters) { KeepAlive = KeepAlive };
+        var content = new EventStream(request, lastId, Generator, Formatters) { KeepAlive = KeepAlive, Serialization = Serialization };
 
         return request.Respond()
                       .Status(ResponseStatus.Ok)

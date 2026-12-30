@@ -1,12 +1,16 @@
-﻿using System.Xml.Serialization;
+﻿using System.Diagnostics.CodeAnalysis;
+using System.Xml.Serialization;
+
 using GenHTTP.Api.Protocol;
 
 namespace GenHTTP.Modules.Conversion.Serializers.Xml;
 
+[RequiresDynamicCode("XML serialization needs to generate code at runtime.")]
+[RequiresUnreferencedCode("XML serialization accesses the members of the serialized types via reflection.")]
 public sealed class XmlFormat : ISerializationFormat
 {
 
-    public ValueTask<object?> DeserializeAsync(Stream stream, Type type)
+    public ValueTask<object?> DeserializeAsync(Stream stream, [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] Type type)
     {
         var result = new XmlSerializer(type).Deserialize(stream);
 

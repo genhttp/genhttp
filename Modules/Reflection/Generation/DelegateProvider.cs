@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Reflection.Metadata;
 using System.Runtime.CompilerServices;
@@ -15,6 +16,8 @@ using Microsoft.CodeAnalysis.CSharp;
 
 namespace GenHTTP.Modules.Reflection.Generation;
 
+[RequiresDynamicCode("Compiles code at runtime")]
+[RequiresUnreferencedCode("The compiled code may reference any type or member")]
 internal static class DelegateProvider
 {
     private const string InvokerPrefix = "GenHTTP.Invoker.";

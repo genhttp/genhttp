@@ -1,4 +1,5 @@
-﻿using System.Reflection;
+﻿using System.Diagnostics.CodeAnalysis;
+using System.Reflection;
 
 using GenHTTP.Api.Content;
 using GenHTTP.Api.Infrastructure;
@@ -15,6 +16,7 @@ public sealed class ServiceResourceRouter : IHandler, IServiceMethodProvider
 
     #region Get-/Setters
 
+    [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicMethods | DynamicallyAccessedMemberTypes.NonPublicMethods)]
     private Type Type { get; }
 
     private Func<IRequest, ValueTask<object>> InstanceProvider { get; }
@@ -29,7 +31,7 @@ public sealed class ServiceResourceRouter : IHandler, IServiceMethodProvider
 
     #region Initialization
 
-    public ServiceResourceRouter(Type type, Func<IRequest, ValueTask<object>> instanceProvider, ExecutionSettings executionSettings, MethodRegistry registry)
+    public ServiceResourceRouter([DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicMethods | DynamicallyAccessedMemberTypes.NonPublicMethods)] Type type, Func<IRequest, ValueTask<object>> instanceProvider, ExecutionSettings executionSettings, MethodRegistry registry)
     {
         Type = type;
         InstanceProvider = instanceProvider;

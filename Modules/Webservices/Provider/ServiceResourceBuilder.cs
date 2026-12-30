@@ -16,6 +16,7 @@ public sealed class ServiceResourceBuilder : IReflectionFrameworkBuilder<Service
 {
     private readonly List<IConcernBuilder> _concerns = [];
 
+    [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicMethods | DynamicallyAccessedMemberTypes.NonPublicMethods)]
     private Type? _type;
 
     private Func<IRequest, ValueTask<object>>? _instanceProvider;
@@ -30,7 +31,7 @@ public sealed class ServiceResourceBuilder : IReflectionFrameworkBuilder<Service
 
     #region Functionality
 
-    public ServiceResourceBuilder Type<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] T>() where T : new() => Instance(new T());
+    public ServiceResourceBuilder Type<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] T>() where T : new() => Type(typeof(T), new T());
 
     public ServiceResourceBuilder Type([DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] Type type)
     {
@@ -38,9 +39,13 @@ public sealed class ServiceResourceBuilder : IReflectionFrameworkBuilder<Service
         return this;
     }
 
+    [RequiresUnreferencedCode("The methods of the service might be removed by trimming. Pass its type instead (e.g. via AddService<T>()) or preserve its members.")]
     public ServiceResourceBuilder Instance(object instance)
+        => Type(instance.GetType(), instance);
+
+    private ServiceResourceBuilder Type([DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicMethods | DynamicallyAccessedMemberTypes.NonPublicMethods)] Type type, object instance)
     {
-        _type = instance.GetType();
+        _type = type;
         _instanceProvider = (_) => ValueTask.FromResult(instance);
 
         return this;

@@ -1,4 +1,6 @@
-﻿using GenHTTP.Modules.DependencyInjection.Infrastructure;
+﻿using System.Diagnostics.CodeAnalysis;
+
+using GenHTTP.Modules.DependencyInjection.Infrastructure;
 using GenHTTP.Modules.Websockets;
 using GenHTTP.Modules.Websockets.Imperative;
 using GenHTTP.Modules.Websockets.Reactive;
@@ -13,7 +15,7 @@ public static class DependentWebsocket
     /// from the service scope used by the server to handle incoming requests.
     /// </summary>
     /// <typeparam name="T">The type of handler to be resolved</typeparam>
-    public static ImperativeWebsocketBuilder DependentHandler<T>(this ImperativeWebsocketBuilder builder) where T : IImperativeHandler
+    public static ImperativeWebsocketBuilder DependentHandler<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] T>(this ImperativeWebsocketBuilder builder) where T : IImperativeHandler
         => builder.Handler(r => HandlerResolver.Obtain<T>(r));
 
     /// <summary>
@@ -21,7 +23,7 @@ public static class DependentWebsocket
     /// from the service scope used by the server to handle incoming requests.
     /// </summary>
     /// <typeparam name="T">The type of handler to be resolved</typeparam>
-    public static ReactiveWebsocketBuilder DependentHandler<T>(this ReactiveWebsocketBuilder builder) where T : IReactiveHandler
+    public static ReactiveWebsocketBuilder DependentHandler<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] T>(this ReactiveWebsocketBuilder builder) where T : IReactiveHandler
         => builder.Handler(r => HandlerResolver.Obtain<T>(r));
 
 }

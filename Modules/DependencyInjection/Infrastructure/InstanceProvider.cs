@@ -1,4 +1,6 @@
-﻿using GenHTTP.Api.Protocol;
+﻿using System.Diagnostics.CodeAnalysis;
+
+using GenHTTP.Api.Protocol;
 
 using Microsoft.Extensions.DependencyInjection;
 
@@ -7,7 +9,7 @@ namespace GenHTTP.Modules.DependencyInjection.Infrastructure;
 public static class InstanceProvider
 {
 
-    public static ValueTask<T> ProvideAsync<T>(IRequest request) where T : class
+    public static ValueTask<T> ProvideAsync<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] T>(IRequest request) where T : class
     {
         var scope = request.GetServiceScope();
 
@@ -22,7 +24,7 @@ public static class InstanceProvider
         return ValueTask.FromResult((T)instance);
     }
 
-    public static ValueTask<object> ProvideAsync(Type type, IRequest request)
+    public static ValueTask<object> ProvideAsync([DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] Type type, IRequest request)
     {
         var scope = request.GetServiceScope();
 

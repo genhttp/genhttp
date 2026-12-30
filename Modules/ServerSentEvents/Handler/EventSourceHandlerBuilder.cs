@@ -1,4 +1,6 @@
-﻿using GenHTTP.Api.Content;
+﻿using System.Text.Json;
+
+using GenHTTP.Api.Content;
 using GenHTTP.Api.Infrastructure;
 using GenHTTP.Api.Protocol;
 
@@ -17,6 +19,8 @@ public sealed class EventSourceHandlerBuilder : IHandlerBuilder<EventSourceHandl
     private Func<IRequest, string?, ValueTask<bool>>? _inspector;
 
     private Func<IEventConnection, ValueTask>? _generator;
+
+    private JsonSerializerOptions? _serialization;
 
     private bool _keepAlive = true;
 
@@ -37,6 +41,26 @@ public sealed class EventSourceHandlerBuilder : IHandlerBuilder<EventSourceHandl
     public EventSourceHandlerBuilder Formatting(FormatterBuilder formatters)
     {
         _formatters = formatters;
+        return this;
+    }
+
+    /// <summary>
+    /// Sets the options used to serialize the data of events to JSON.
+    /// </summary>
+    /// <remarks>
+    /// Applications compiled with Native AOT need to pass options with a source generated
+    /// resolver to send their own types. Events consist of a single line, so the
+    /// data is never indented.
+    /// </remarks>
+    /// <param name="options">The serializer options to be used</param>
+    /// <example>
+    /// <code>
+    /// EventSource.Create().Serialization(new() { TypeInfoResolver = AppJsonContext.Default }).Generator(...);
+    /// </code>
+    /// </example>
+    public EventSourceHandlerBuilder Serialization(JsonSerializerOptions options)
+    {
+        _serialization = new(options) { WriteIndented = false };
         return this;
     }
 
@@ -66,7 +90,7 @@ public sealed class EventSourceHandlerBuilder : IHandlerBuilder<EventSourceHandl
     {
         var generator = _generator ?? throw new BuilderMissingPropertyException("Generator");
 
-        return Concerns.Chain(_concerns, new EventSourceHandler(_inspector, generator, _formatters.Build()) { KeepAlive = _keepAlive });
+        return Concerns.Chain(_concerns, new EventSourceHandler(_inspector, generator, _formatters.Build()) { KeepAlive = _keepAlive, Serialization = _serialization });
     }
 
     #endregion

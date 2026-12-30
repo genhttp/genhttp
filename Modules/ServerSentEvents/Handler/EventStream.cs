@@ -1,4 +1,6 @@
-﻿using GenHTTP.Api.Protocol;
+﻿using System.Text.Json;
+
+using GenHTTP.Api.Protocol;
 
 using GenHTTP.Modules.Conversion.Formatters;
 
@@ -31,6 +33,11 @@ public sealed class EventStream : IResponseContent
     /// </summary>
     public bool KeepAlive { get; init; } = true;
 
+    /// <summary>
+    /// The options used to serialize data to JSON or null, if the default should be used.
+    /// </summary>
+    public JsonSerializerOptions? Serialization { get; init; }
+
     #endregion
 
     #region Initialization
@@ -49,7 +56,7 @@ public sealed class EventStream : IResponseContent
 
     public async ValueTask WriteAsync(Stream target, uint bufferSize)
     {
-        await using var connection = new EventConnection(Request, LastEventId, target, Formatters);
+        await using var connection = new EventConnection(Request, LastEventId, target, Formatters) { Serialization = Serialization };
 
         if (KeepAlive)
         {

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Encodings.Web;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -11,21 +12,26 @@ internal static class McpSerialization
     /// <summary>
     /// Lenient when reading what a model sends (e.g. numbers as strings), compact when writing.
     /// </summary>
-    internal static JsonSerializerOptions Default { get; } = ForRuntime(new JsonSerializerOptions(JsonSerializerDefaults.Web)
+    internal static JsonSerializerOptions Default { get; } = ForRuntime(CreateDefault());
+
+    internal static JsonSerializerOptions DefaultSchema { get; } = ForSchema(Default);
+
+    [UnconditionalSuppressMessage("AOT", "IL3050", Justification = "Applications without dynamic code need to provide their own options")]
+    private static JsonSerializerOptions CreateDefault() => new(JsonSerializerDefaults.Web)
     {
         RespectNullableAnnotations = true,
         RespectRequiredConstructorParameters = true,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
         Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
         Converters = { new JsonStringEnumConverter() }
-    });
-
-    internal static JsonSerializerOptions DefaultSchema { get; } = ForSchema(Default);
+    };
 
     /// <summary>
     /// The options to bind arguments with, treating nullable members as optional
     /// so a model does not need to send them.
     /// </summary>
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "Only populated if reflection is enabled, other applications need to provide a source generated resolver")]
+    [UnconditionalSuppressMessage("AOT", "IL3050", Justification = "Only populated if reflection is enabled, other applications need to provide a source generated resolver")]
     internal static JsonSerializerOptions ForRuntime(JsonSerializerOptions options)
     {
         options.MakeReadOnly(populateMissingResolver: true);

@@ -66,6 +66,39 @@ jobs:
       if: env.SONAR_TOKEN != null && env.SONAR_TOKEN != ''
       run: dotnet sonarscanner end /d:sonar.token="$SONAR_TOKEN"
 
+  native-aot:
+
+    name: Native AOT
+
+    runs-on: ubuntu-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        framework: [ net10.0, net11.0 ]
+
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v6
+
+      - name: Setup .NET SDK
+        uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+
+      - name: Enable io_uring
+        run: |
+          sudo sysctl -w kernel.io_uring_disabled=0 2>/dev/null || true
+          sudo modprobe tls 2>/dev/null || true
+
+      - name: Publish (${{ matrix.framework }})
+        run: dotnet publish Testing/NativeAot/GenHTTP.Testing.NativeAot.csproj -c Release -f ${{ matrix.framework }} -o aot
+
+      - name: Test (${{ matrix.framework }})
+        run: |
+          sudo prlimit --pid $$ --memlock=-1:-1 2>/dev/null || ulimit -l unlimited 2>/dev/null || true
+          ./aot/GenHTTP.Testing.NativeAot Internal Kestrel Ioxide
+
   verify:
 
     name: ${{ matrix.os.name }} ${{ matrix.arch }}

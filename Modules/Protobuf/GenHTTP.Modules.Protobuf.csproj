@@ -8,6 +8,8 @@
         <PackageTags>GenHTTP HTTP Webserver C# Module Serialization Conversion Protobuf</PackageTags>
         <PackageReadmeFile>README.md</PackageReadmeFile>
 
+        <IsAotCompatible>false</IsAotCompatible>
+
     </PropertyGroup>
 
     <ItemGroup>

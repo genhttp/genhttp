@@ -5,6 +5,8 @@
         <IsPackable>false</IsPackable>
         <SonarQubeExclude>true</SonarQubeExclude>
 
+        <IsAotCompatible>false</IsAotCompatible>
+
     </PropertyGroup>
 
     <ItemGroup>

@@ -29,10 +29,10 @@ public sealed class BrowserHandler: IHandler
 
     public BrowserHandler(string resourceRoot, BrowserMetaData metaData)
     {
-        StaticResources = Assets.From(ResourceTree.FromAssembly($"{resourceRoot}.Static"))
+        StaticResources = Assets.From(ResourceTree.FromAssembly(typeof(BrowserHandler).Assembly, $"{resourceRoot}.Static"))
                                 .Build();
 
-        Template = Renderer.From(Resource.FromAssembly($"{resourceRoot}.Index.html").Build());
+        Template = Renderer.From(Resource.FromAssembly(typeof(BrowserHandler).Assembly, $"{resourceRoot}.Index.html").Build());
 
         MetaData = metaData;
     }

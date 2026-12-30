@@ -1,4 +1,5 @@
-﻿using System.Runtime.CompilerServices;
+﻿using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
 
 using GenHTTP.Api.Content;
 using GenHTTP.Api.Protocol;
@@ -106,6 +107,7 @@ public static class ArgumentProvider
         return new(PercentEncoding.Decode(queryValue.Value.Bytes, decodePlus: true));
     }
 
+    [UnconditionalSuppressMessage("Trimming", "IL2072", Justification = "JSON uses source generated metadata, applications using other formats need to preserve the members of their types")]
     public static async ValueTask<object?> GetContentAsync(IRequest request, OperationArgument argument, MethodRegistry registry)
     {
         var deserializer = registry.Serialization.GetDeserialization(request);

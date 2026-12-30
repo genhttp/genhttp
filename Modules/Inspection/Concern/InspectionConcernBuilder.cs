@@ -1,4 +1,6 @@
-﻿using GenHTTP.Api.Content;
+﻿using System.Runtime.CompilerServices;
+
+using GenHTTP.Api.Content;
 using GenHTTP.Api.Protocol;
 using GenHTTP.Modules.Conversion.Serializers;
 using GenHTTP.Modules.Conversion.Serializers.Json;
@@ -21,13 +23,25 @@ public sealed class InspectionConcernBuilder : IConcernBuilder
 
     public IConcern Build(IHandler content)
     {
-        var serialization = _serialization ?? Conv.Serialization.Empty()
-                                                  .Default(ContentType.ApplicationJson)
-                                                  .Add(ContentType.ApplicationJson, new JsonFormat())
-                                                  .Add(ContentType.ApplicationYaml, new YamlFormat())
-                                                  .Build();
+        return new InspectionConcern(content, _serialization ?? GetDefaultSerialization());
+    }
 
-        return new InspectionConcern(content, serialization);
+    private static SerializationRegistry GetDefaultSerialization()
+    {
+        var options = JsonFormat.GetDefaultOptions();
+
+        options.TypeInfoResolver = InspectionContext.Default;
+
+        var builder = Conv.Serialization.Empty()
+                          .Default(ContentType.ApplicationJson)
+                          .Add(ContentType.ApplicationJson, new JsonFormat(options));
+
+        if (RuntimeFeature.IsDynamicCodeSupported)
+        {
+            builder.Add(ContentType.ApplicationYaml, new YamlFormat());
+        }
+
+        return builder.Build();
     }
 
     #endregion

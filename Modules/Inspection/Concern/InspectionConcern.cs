@@ -50,52 +50,29 @@ public sealed class InspectionConcern : IConcern
 
             var responseContent = response?.Content;
 
-            var model = new
-            {
-                Server = new
-                {
-                    Version = server.Version,
-                    Development = server.Development,
-                    Handler = server.Handler.ToString(),
-                    Endpoints = server.EndPoints.Select(e => new
-                    {
-                        Port = e.Port,
-                        IPAddress = e.Address?.ToString(),
-                        Secure = e.Secure,
-                        RequestSource = e == request.EndPoint
-                    })
-                },
-                Client = new
-                {
-                    Protocol = request.Client.Protocol,
-                    IPAddress = request.Client.Address?.ToString()
-                },
-                Request = new
-                {
-                    Protocol = header.Protocol.ToString(),
-                    Method = header.Method.ToString(),
-                    Path = header.Path.ToString(),
-                    Target = new
-                    {
-                        Current = target.Current?.ToString(),
-                        TrailingSlash = target.HasTrailingSlash,
-                        Last = target.IsLast
-                    },
-                    Headers = GetList(header.Headers),
-                    Query = GetList(header.Query)
-                },
-                Response = (response != null) ? new {
-                    Status = response.Status,
-                    Mode = response.Mode,
-                    Headers = GetList(response.Headers),
-                    Content = (responseContent != null) ? new
-                    {
-                        Length = responseContent.Length,
-                        Type = responseContent.Type?.ToString(),
-                        Checksum = await responseContent.CalculateChecksumAsync()
-                    } : null
-                } : null
-            };
+            var model = new InspectionModel(
+                new ServerModel(
+                    server.Version,
+                    server.Development,
+                    server.Handler.ToString(),
+                    server.EndPoints.Select(e => new EndPointModel(e.Port, e.Address?.ToString(), e.Secure, e == request.EndPoint)).ToList()
+                ),
+                new ClientModel(request.Client.Protocol, request.Client.Address?.ToString()),
+                new RequestModel(
+                    header.Protocol.ToString(),
+                    header.Method.ToString(),
+                    header.Path.ToString(),
+                    new TargetModel(target.Current?.ToString(), target.HasTrailingSlash, target.IsLast),
+                    GetList(header.Headers),
+                    GetList(header.Query)
+                ),
+                (response != null) ? new ResponseModel(
+                    response.Status,
+                    response.Mode,
+                    GetList(response.Headers),
+                    (responseContent != null) ? new ContentModel(responseContent.Length, responseContent.Type?.ToString(), await responseContent.CalculateChecksumAsync()) : null
+                ) : null
+            );
 
             var format = Serialization.GetSerialization(request, accepted);
 

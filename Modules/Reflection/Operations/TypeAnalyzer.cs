@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 
 namespace GenHTTP.Modules.Reflection.Operations;
@@ -10,7 +11,7 @@ public static class TypeAnalyzer
     /// </summary>
     /// <param name="type">The type to analyze</param>
     /// <returns>The public API surface of the given type</returns>
-    public static MethodInfo[] FindMethods(Type type)
+    public static MethodInfo[] FindMethods([DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicMethods | DynamicallyAccessedMemberTypes.NonPublicMethods)] Type type)
     {
         return
         [

@@ -71,6 +71,27 @@ public sealed class ResultTests
     }
 
     [TestMethod]
+    [MultiEngineTest]
+    public async Task TestAsyncResultsCanBeDeclaredAsObject(ServerEngine engine)
+    {
+        var inline = Inline.Create()
+                           .Get("task", object () => Task.FromResult("Hello Task!"))
+                           .Get("value-task", object () => ValueTask.FromResult("Hello ValueTask!"))
+                           .Get("sync", object () => "Hello World!")
+                           .ExecutionMode(ExecutionMode.Reflection);
+
+        await using var runner = await TestHost.RunAsync(inline, engine: engine);
+
+        using var task = await runner.GetResponseAsync("/task");
+        using var valueTask = await runner.GetResponseAsync("/value-task");
+        using var sync = await runner.GetResponseAsync("/sync");
+
+        Assert.AreEqual("\"Hello Task!\"", await task.GetContentAsync());
+        Assert.AreEqual("\"Hello ValueTask!\"", await valueTask.GetContentAsync());
+        Assert.AreEqual("\"Hello World!\"", await sync.GetContentAsync());
+    }
+
+    [TestMethod]
     [MultiEngineFrameworkTest]
     public async Task TestStreamsCanBeWrapped(ServerEngine engine, ExecutionMode mode)
     {
