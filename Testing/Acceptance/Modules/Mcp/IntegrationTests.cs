@@ -553,6 +553,19 @@ public sealed class IntegrationTests
     }
 
     [TestMethod]
+    public async Task TestTaskReturnedAsObject()
+    {
+        var tools = Tools.Create()
+                         .Add("deferred", "Returns a task", object () => Task.FromResult("done"));
+
+        await using var host = await TestHost.RunAsync(tools);
+
+        var response = await McpClient.Modern(host).CallAsync("deferred");
+
+        Assert.AreEqual("done", response.Text);
+    }
+
+    [TestMethod]
     public async Task TestSingleDefaultInstance()
     {
         CountingTools.Created = 0;

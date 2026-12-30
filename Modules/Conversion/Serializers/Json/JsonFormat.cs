@@ -1,6 +1,7 @@
 ﻿using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using System.Text.Json.Serialization.Metadata;
 
 using GenHTTP.Api.Protocol;
 
@@ -26,7 +27,23 @@ public sealed class JsonFormat : ISerializationFormat
 
     public JsonFormat(JsonSerializerOptions? options = null)
     {
-        Options = options ?? DefaultOptions;
+        Options = options ?? CreateIsolatedOptions();
+    }
+
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "Only used if reflection based serialization is enabled")]
+    [UnconditionalSuppressMessage("AOT", "IL3050", Justification = "Only used if reflection based serialization is enabled")]
+    private static JsonSerializerOptions CreateIsolatedOptions()
+    {
+        var options = GetDefaultOptions();
+
+        if (JsonSerializer.IsReflectionEnabledByDefault)
+        {
+            // System.Text.Json shares metadata between equal options, which would prevent the
+            // serialized types from being unloaded along with their AssemblyLoadContext
+            options.TypeInfoResolver = new DefaultJsonTypeInfoResolver();
+        }
+
+        return options;
     }
 
     #endregion

@@ -8,6 +8,8 @@
 
         <Authors>Andreas Nägeli, Tanzim Hossain Romel</Authors>
 
+        <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+
     </PropertyGroup>
 
     <ItemGroup>

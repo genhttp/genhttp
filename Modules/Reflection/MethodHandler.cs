@@ -1,6 +1,5 @@
 ﻿using System.Reflection;
 using System.Runtime.ExceptionServices;
-using System.Runtime.CompilerServices;
 
 using Cottle;
 
@@ -45,6 +44,8 @@ public sealed class MethodHandler : IHandler
 
     private readonly OperationArgument?[] _parameterArguments;
 
+    private readonly Func<object?, ValueTask<object?>> _unwrap;
+
     #region Get-/Setters
 
     public Operation Operation { get; }
@@ -83,6 +84,8 @@ public sealed class MethodHandler : IHandler
         _interceptor = InterceptAsync;
 
         _parameterArguments = GetParameterArguments(operation);
+
+        _unwrap = ResultUnwrapping.For(operation.Method.ReturnType);
     }
 
     private static OperationArgument?[] GetParameterArguments(Operation operation)
@@ -188,7 +191,7 @@ public sealed class MethodHandler : IHandler
 
         var result = await InvokeAsync(request, arguments.Values.ToArray());
 
-        return await ResponseProvider.GetResponseAsync(request, Operation, await UnwrapAsync(result), accepted);
+        return await ResponseProvider.GetResponseAsync(request, Operation, await _unwrap(result), accepted);
     }
 
     private async ValueTask<IReadOnlyDictionary<ByteString, object?>> GetArguments(IRequest request, RoutingMatch match)
@@ -281,38 +284,6 @@ public sealed class MethodHandler : IHandler
 
             throw;
         }
-    }
-
-    [RuntimeAsyncMethodGenerationAttribute(false)]
-    private static async ValueTask<object?> UnwrapAsync(object? result)
-    {
-        if (result == null)
-        {
-            return null;
-        }
-
-        var type = result.GetType();
-
-        if (type == typeof(ValueTask) || type == typeof(Task))
-        {
-            dynamic task = result;
-
-            await task;
-
-            return null;
-        }
-
-        if (type.IsAsyncGeneric())
-        {
-            dynamic task = result;
-
-            await task;
-
-            return type.IsGenericallyVoid() ? null : task.Result;
-
-        }
-
-        return result;
     }
 
     private static async ValueTask<IResponse?> RenderCompilationErrorAsync(IRequest request, CodeGenerationException error)
