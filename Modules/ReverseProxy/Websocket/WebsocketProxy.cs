@@ -1,3 +1,6 @@
+using System.Net.Sockets;
+using System.Security.Authentication;
+
 using GenHTTP.Api.Content;
 using GenHTTP.Api.Infrastructure;
 using GenHTTP.Api.Protocol;
@@ -18,30 +21,34 @@ public sealed class WebsocketProxy(string upstream) : IHandler
     {
         var upstreamConnection = new RawWebsocketConnection(upstream);
 
-        await upstreamConnection.InitializeStream();
-
         using var upgradeCts = new CancellationTokenSource(ConnectionTimeout);
 
         try
         {
+            await upstreamConnection.InitializeStream(upgradeCts.Token);
+
             await upstreamConnection.TryUpgrade(request, token: upgradeCts.Token);
-        }
-        catch (ProviderException)
-        {
-            throw;
-        }
-        catch (TaskCanceledException)
-        {
-            throw new ProviderException(ResponseStatus.GatewayTimeout, "Connection to the upstream host timed out.");
+
+            var websocketHandler = new WebsocketHandler(r => new WebsocketTunnelContent(r, upstreamConnection));
+
+            return await websocketHandler.HandleAsync(request);
         }
         catch (Exception e)
         {
-            throw new InvalidOperationException("Failed to upgrade upstream.", e);
+            await upstreamConnection.DisposeAsync();
+
+            if (e is ProviderException)
+            {
+                throw;
+            }
+
+            throw e switch
+            {
+                OperationCanceledException => new ProviderException(ResponseStatus.GatewayTimeout, "Connection to the upstream host timed out.", e),
+                SocketException or IOException or AuthenticationException => new ProviderException(ResponseStatus.BadGateway, "Unable to connect to the upstream host.", e),
+                _ => new InvalidOperationException("Failed to upgrade upstream.", e)
+            };
         }
-
-        var websocketHandler = new WebsocketHandler(_ => new WebsocketTunnelContent(upstreamConnection));
-
-        return await websocketHandler.HandleAsync(request);
     }
 
     #endregion

@@ -1,4 +1,5 @@
 ﻿using System.IO.Compression;
+using System.Xml.Linq;
 
 using GenHTTP.Api.Content.IO;
 using GenHTTP.Api.Infrastructure;
@@ -6,6 +7,7 @@ using GenHTTP.Api.Protocol;
 
 using GenHTTP.Modules.Compression;
 using GenHTTP.Modules.Compression.Providers;
+using GenHTTP.Modules.Functional;
 using GenHTTP.Modules.IO;
 using GenHTTP.Modules.IO.Streaming;
 using GenHTTP.Modules.Layouting;
@@ -386,6 +388,20 @@ public sealed class CompressionTests
 
     [TestMethod]
     [MultiEngineTest]
+    public async Task TestUnusualAcceptHeader(ServerEngine engine)
+    {
+        await using var runner = await TestHost.RunAsync(CreateLargeContentHandler(), engine: engine);
+
+        var request = runner.GetRequest();
+        request.Headers.TryAddWithoutValidation("Accept-Encoding", ", gzip\t; q=0.5 , ");
+
+        using var response = await runner.GetResponseAsync(request);
+
+        Assert.AreEqual("gzip", response.Content.Headers.ContentEncoding.First());
+    }
+
+    [TestMethod]
+    [MultiEngineTest]
     public async Task TestWeights(ServerEngine engine)
     {
         await using var runner = await TestHost.RunAsync(CreateLargeContentHandler().Build(), engine: engine);
@@ -415,6 +431,87 @@ public sealed class CompressionTests
     [MultiEngineTest]
     public Task TestZstdIsSentWhileItIsRead(ServerEngine engine) => TestSentWhileItIsReadAsync(engine, "zstd", s => new ZstandardStream(s, CompressionMode.Decompress));
 #endif
+
+    /// <summary>
+    /// As a developer, I can spend more CPU time to save bandwidth.
+    /// </summary>
+    [TestMethod]
+    [MultiEngineTest]
+    public async Task TestLevelIsApplied(ServerEngine engine)
+    {
+        var content = string.Join('\n', Enumerable.Range(0, 20_000).Select(i => $"Entry {i * 7919 % 10_007} of the log"));
+
+        var decompressors = new Dictionary<string, Func<Stream, Stream>>
+        {
+            { "gzip", s => new GZipStream(s, CompressionMode.Decompress) },
+            { "br", s => new BrotliStream(s, CompressionMode.Decompress) }
+        };
+
+#if NET11_0_OR_GREATER
+        decompressors.Add("zstd", s => new ZstandardStream(s, CompressionMode.Decompress));
+#endif
+
+        foreach (var (algorithm, decompress) in decompressors)
+        {
+            await CompressAsync(CompressionLevel.Optimal);
+
+            var fastest = await CompressAsync(CompressionLevel.Fastest);
+            var smallest = await CompressAsync(CompressionLevel.SmallestSize);
+
+            Assert.IsLessThan(fastest, smallest, algorithm);
+
+            async Task<int> CompressAsync(CompressionLevel level)
+            {
+                await using var runner = new TestHost(Content.From(Resource.FromString(content)).Build(), defaults: false, serverEngine: engine);
+
+                await runner.Host.Compression(CompressedContent.Default().Level(level)).StartAsync();
+
+                var request = runner.GetRequest();
+                request.Headers.Add("Accept-Encoding", algorithm);
+
+                using var response = await runner.GetResponseAsync(request);
+
+                Assert.AreEqual(algorithm, response.Content.Headers.ContentEncoding.First());
+
+                var compressed = await response.Content.ReadAsByteArrayAsync();
+
+                using var reader = new StreamReader(decompress(new MemoryStream(compressed)));
+
+                Assert.AreEqual(content, await reader.ReadToEndAsync());
+
+                return compressed.Length;
+            }
+        }
+    }
+
+    /// <summary>
+    /// As an API client, I expect serialized entities to be compressed as well.
+    /// </summary>
+    [TestMethod]
+    [MultiEngineTest]
+    public async Task TestSerializedContentIsCompressed(ServerEngine engine)
+    {
+        var app = Inline.Create().Get(() => Enumerable.Range(0, 1_000).ToList());
+
+        await using var runner = new TestHost(app.Build(), defaults: false, serverEngine: engine);
+
+        await runner.Host.Compression().StartAsync();
+
+        var request = runner.GetRequest();
+
+        request.Headers.Add("Accept", "text/xml");
+        request.Headers.Add("Accept-Encoding", "gzip");
+
+        using var response = await runner.GetResponseAsync(request);
+
+        Assert.AreEqual("gzip", response.Content.Headers.ContentEncoding.First());
+
+        await using var decompressed = new GZipStream(await response.Content.ReadAsStreamAsync(), CompressionMode.Decompress);
+
+        var document = await XDocument.LoadAsync(decompressed, LoadOptions.None, CancellationToken.None);
+
+        Assert.AreEqual(1_000, document.Root!.Elements().Count());
+    }
 
     private static async Task TestSentWhileItIsReadAsync(ServerEngine engine, string algorithm, Func<Stream, Stream> decompress)
     {

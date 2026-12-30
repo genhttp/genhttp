@@ -1,4 +1,7 @@
-﻿using System.Net;
+﻿using System.IO.Compression;
+using System.Net;
+using System.Net.Sockets;
+using System.Text;
 using System.Web;
 using GenHTTP.Api.Content;
 using GenHTTP.Api.Infrastructure;
@@ -475,6 +478,145 @@ public sealed class ReverseProxyTests
 
         using var response = await setup.Runner.GetResponseAsync(request);
         Assert.AreEqual("Hello World!", await response.GetContentAsync());
+    }
+
+    [TestMethod]
+    [MultiEngineTest]
+    public async Task TestGatewayTimeout(ServerEngine engine)
+    {
+        var release = new TaskCompletionSource();
+
+        var slow = new AsyncFunctionalHandler(async r =>
+        {
+            await release.Task;
+            return r.Respond().Content("Too late").Build();
+        });
+
+        await using var upstream = await TestHost.RunAsync(slow, engine: engine);
+
+        var proxy = Proxy.Create()
+                         .Upstream($"http://localhost:{upstream.Port}")
+                         .ReadTimeout(TimeSpan.FromMilliseconds(250));
+
+        await using var runner = await TestHost.RunAsync(proxy, engine: engine);
+
+        try
+        {
+            using var response = await runner.GetResponseAsync();
+
+            await response.AssertStatusAsync(HttpStatusCode.GatewayTimeout);
+        }
+        finally
+        {
+            release.SetResult();
+        }
+    }
+
+    [TestMethod]
+    [MultiEngineTest]
+    public async Task TestCompressedUpstreamResponseIsRelayed(ServerEngine engine)
+    {
+        var content = new string('A', 4096);
+
+        await using var upstream = await TestHost.RunAsync(Content.From(Resource.FromString(content)), engine: engine);
+
+        // the slash at the end must not be doubled when paths are appended
+        var proxy = Proxy.Create().Upstream($"http://localhost:{upstream.Port}/");
+
+        await using var runner = await TestHost.RunAsync(proxy, defaults: false, engine: engine);
+
+        var request = runner.GetRequest("/");
+        request.Headers.Add("Accept-Encoding", "gzip");
+
+        using var response = await runner.GetResponseAsync(request);
+
+        await response.AssertStatusAsync(HttpStatusCode.OK);
+
+        Assert.AreEqual("gzip", response.GetContentHeader("Content-Encoding"));
+
+        await using var decompressed = new GZipStream(await response.Content.ReadAsStreamAsync(), CompressionMode.Decompress);
+        using var reader = new StreamReader(decompressed);
+
+        Assert.AreEqual(content, await reader.ReadToEndAsync());
+    }
+
+    [TestMethod]
+    [MultiEngineTest]
+    public async Task TestLowercaseHeadersAreRelayed(ServerEngine engine)
+    {
+        var echo = new FunctionalHandler(r => r.Respond().Content($"Type: {r.Header.Headers.GetEntry("Content-Type")}").Build());
+
+        await using var upstream = await TestHost.RunAsync(echo, engine: engine);
+
+        await using var runner = await TestHost.RunAsync(Proxy.Create().Upstream(upstream.GetUrl()), engine: engine);
+
+        // HttpClient would normalize the casing
+        using var client = new TcpClient("127.0.0.1", runner.Port);
+
+        await using var stream = client.GetStream();
+
+        await stream.WriteAsync("POST / HTTP/1.1\r\nhost: localhost\r\nconnection: close\r\ncontent-type: text/css\r\ncontent-length: 1\r\n\r\na"u8.ToArray());
+
+        using var reader = new StreamReader(stream, Encoding.ASCII);
+
+        var response = await reader.ReadToEndAsync();
+
+        AssertX.Contains("200 OK", response);
+        AssertX.Contains("Type: text/css", response);
+    }
+
+    [TestMethod]
+    [MultiEngineTest]
+    public async Task TestContentWithoutTypeIsRelayed(ServerEngine engine)
+    {
+        var handler = new FunctionalHandler(r => r.Respond().Content(new UntypedContent()).Build());
+
+        await using var upstream = await TestHost.RunAsync(handler, defaults: false, engine: engine);
+
+        await using var runner = await TestHost.RunAsync(Proxy.Create().Upstream(upstream.GetUrl()), engine: engine);
+
+        using var response = await runner.GetResponseAsync();
+
+        await response.AssertStatusAsync(HttpStatusCode.OK);
+
+        Assert.AreEqual("application/octet-stream", response.GetContentHeader("Content-Type"));
+        Assert.AreEqual("Hello World", await response.GetContentAsync());
+    }
+
+    [TestMethod]
+    [MultiEngineTest]
+    public async Task TestNotModifiedIsRelayed(ServerEngine engine)
+    {
+        await using var upstream = await TestHost.RunAsync(Content.From(Resource.FromString("Hello World")), engine: engine);
+
+        await using var runner = await TestHost.RunAsync(Proxy.Create().Upstream(upstream.GetUrl()), defaults: false, engine: engine);
+
+        using var first = await runner.GetResponseAsync();
+
+        var request = runner.GetRequest();
+        request.Headers.Add("If-None-Match", first.GetHeader("ETag"));
+
+        using var second = await runner.GetResponseAsync(request);
+
+        await second.AssertStatusAsync(HttpStatusCode.NotModified);
+
+        Assert.IsNull(second.GetContentHeader("Content-Type"));
+        Assert.AreEqual(string.Empty, await second.GetContentAsync());
+    }
+
+    private sealed class UntypedContent : IResponseContent
+    {
+
+        public ulong? Length => 11;
+
+        public ContentType? Type => null;
+
+        public ReadOnlyMemory<byte>? Encoding => null;
+
+        public ValueTask<ulong?> CalculateChecksumAsync() => new();
+
+        public ValueTask WriteAsync(IResponseSink sink) => sink.Stream.WriteAsync("Hello World"u8.ToArray());
+
     }
 
     [TestMethod]

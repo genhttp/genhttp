@@ -137,6 +137,21 @@ public sealed class AuthenticationDocumentationTests
 
     [TestMethod]
     [MultiEngineTest]
+    public async Task TestDescriptionOfBasicAuthentication(ServerEngine engine)
+    {
+        const string description = "Ask the help desk for access";
+
+        var basic = BasicAuthentication.Create((_, _) => new ValueTask<IUser?>()).Documentation(description);
+
+        Assert.AreEqual(description, (await GetSchemeAsync(basic, engine)).Description);
+
+        var known = BasicAuthentication.Create().Documentation(SecurityScheme.Basic(description));
+
+        Assert.AreEqual(description, (await GetSchemeAsync(known, engine)).Description);
+    }
+
+    [TestMethod]
+    [MultiEngineTest]
     public async Task TestDescriptionOverridesScheme(ServerEngine engine)
     {
         var first = ApiKeyAuthentication.Create()

@@ -1,5 +1,6 @@
 using System.IO.Compression;
 using System.Net.Http.Headers;
+using System.Net;
 using System.Text;
 
 using GenHTTP.Api.Content.IO;
@@ -7,6 +8,7 @@ using GenHTTP.Api.Infrastructure;
 using GenHTTP.Api.Protocol;
 
 using GenHTTP.Modules.Compression;
+using GenHTTP.Modules.Functional;
 using GenHTTP.Modules.Practices;
 using GenHTTP.Modules.IO;
 
@@ -73,6 +75,33 @@ public sealed class DecompressionTests
 
         var responseBody = await response.Content.ReadAsStringAsync();
         Assert.AreEqual(TestContent, responseBody);
+    }
+
+    [TestMethod]
+    [MultiEngineTest]
+    public async Task TestCompressedUploadCanBeStreamed(ServerEngine engine)
+    {
+        var app = Inline.Create()
+                        .Post(async (Stream upload) =>
+                        {
+                            using var reader = new StreamReader(upload);
+                            return await reader.ReadToEndAsync();
+                        });
+
+        await using var runner = new TestHost(app.Build(), defaults: false, serverEngine: engine);
+
+        await runner.Host.Decompression().StartAsync();
+
+        var request = runner.GetRequest(method: HttpMethod.Post);
+
+        request.Content = new ByteArrayContent(CompressGzip(TestContent));
+        request.Content.Headers.ContentEncoding.Add("gzip");
+
+        using var response = await runner.GetResponseAsync(request);
+
+        await response.AssertStatusAsync(HttpStatusCode.OK);
+
+        Assert.AreEqual(TestContent, await response.GetContentAsync());
     }
 
     /// <summary>

@@ -4,9 +4,11 @@ using System.Text.Json.Serialization;
 
 using GenHTTP.Api.Content.Documentation;
 using GenHTTP.Api.Infrastructure;
+using GenHTTP.Api.Protocol;
 
 using GenHTTP.Modules.Conversion;
 using GenHTTP.Modules.Conversion.Serializers.Json;
+using GenHTTP.Modules.Conversion.Serializers.Xml;
 using GenHTTP.Modules.Functional;
 using GenHTTP.Modules.OpenApi;
 
@@ -51,6 +53,33 @@ public sealed class SchemaTests
         var properties = doc.Components?.Schemas?[nameof(Key)].Properties!;
 
         CollectionAssert.AreEquivalent(new[] { "publicKey", "keyLength" }, properties.Keys.ToArray());
+    }
+
+    [TestMethod]
+    [MultiEngineTest]
+    public async Task TestApiWithoutJson(ServerEngine engine)
+    {
+        var serialization = Serialization.Empty()
+                                         .Default(ContentType.TextXml)
+                                         .Add(ContentType.TextXml, new XmlFormat());
+
+        var api = Inline.Create()
+                        .Get(() => new XmlOnly { Title = "1984" })
+                        .Serializers(serialization);
+
+        var (_, op) = await Extensions.GetOperationAsync(engine, api);
+
+        var content = op.Responses?["200"].Content?.Single();
+
+        Assert.AreEqual("text/xml", content?.Key);
+        Assert.IsTrue(content?.Value.Schema?.Properties?.ContainsKey("title"));
+    }
+
+    public sealed class XmlOnly
+    {
+
+        public string? Title { get; set; }
+
     }
 
     [TestMethod]

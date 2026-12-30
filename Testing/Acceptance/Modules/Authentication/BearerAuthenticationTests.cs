@@ -197,13 +197,36 @@ public sealed class BearerAuthenticationTests
         return issuerHost;
     }
 
-    private static string CreateToken(string issuer, RSA rsa)
+    [TestMethod]
+    [MultiEngineTest]
+    public async Task TestTokenForOtherAudienceIsRejected(ServerEngine engine)
+    {
+        const string issuer = "https://issuer.example.com";
+
+        using var rsa = RSA.Create(2048);
+
+        BearerAuthenticationConcernBuilder GetAuthentication() => BearerAuthentication.Create()
+                                                                                      .Issuer(issuer)
+                                                                                      .Audience("my-api")
+                                                                                      .KeyResolver(_ => new([new RsaSecurityKey(rsa)]))
+                                                                                      .AllowExpired();
+
+        using var accepted = await Execute(GetAuthentication(), engine, CreateToken(issuer, rsa, "my-api"));
+
+        await accepted.AssertStatusAsync(HttpStatusCode.OK);
+
+        using var rejected = await Execute(GetAuthentication(), engine, CreateToken(issuer, rsa, "another-api"));
+
+        await rejected.AssertStatusAsync(HttpStatusCode.Unauthorized);
+    }
+
+    private static string CreateToken(string issuer, RSA rsa, string? audience = null)
     {
         var handler = new JwtSecurityTokenHandler();
 
         var credentials = new SigningCredentials(new RsaSecurityKey(rsa), SecurityAlgorithms.RsaSha256);
 
-        var token = new JwtSecurityToken(issuer: issuer, claims: [], signingCredentials: credentials);
+        var token = new JwtSecurityToken(issuer: issuer, audience: audience, claims: [], signingCredentials: credentials);
 
         return handler.WriteToken(token);
     }

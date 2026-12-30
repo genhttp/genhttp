@@ -136,6 +136,68 @@ public sealed class ParameterTests
         Assert.AreEqual("file-1:draft:content", await response.GetContentAsync());
     }
 
+    [TestMethod]
+    [MultiEngineFrameworkTest]
+    public async Task TestArrayCanBeReadAndReturned(ServerEngine engine, ExecutionMode mode)
+    {
+        var inline = Inline.Create()
+                           .Post((string[] names) => names.Reverse().ToArray())
+                           .ExecutionMode(mode);
+
+        await using var runner = await TestHost.RunAsync(inline, engine: engine);
+
+        var request = runner.GetRequest(method: HttpMethod.Post);
+
+        request.Content = new StringContent("""["a","b"]""", null, "application/json");
+
+        using var response = await runner.GetResponseAsync(request);
+
+        await response.AssertStatusAsync(HttpStatusCode.OK);
+
+        Assert.AreEqual("""["b","a"]""", await response.GetContentAsync());
+    }
+
+    [TestMethod]
+    [MultiEngineFrameworkTest]
+    public async Task TestMissingBodyIsReported(ServerEngine engine, ExecutionMode mode)
+    {
+        var inline = Inline.Create()
+                           .Get("/text", ([FromBody] string text) => text)
+                           .Get("/stream", (Stream content) => content.Length)
+                           .ExecutionMode(mode);
+
+        await using var runner = await TestHost.RunAsync(inline, engine: engine);
+
+        using var text = await runner.GetResponseAsync("/text");
+        await text.AssertStatusAsync(HttpStatusCode.BadRequest);
+
+        using var stream = await runner.GetResponseAsync("/stream");
+        await stream.AssertStatusAsync(HttpStatusCode.BadRequest);
+    }
+
+    [TestMethod]
+    [MultiEngineFrameworkTest]
+    public async Task TestPathNotMatchingPatternIsNotFound(ServerEngine engine, ExecutionMode mode)
+    {
+        var inline = Inline.Create()
+                           .Get("/books/(?<isbn>[0-9]{13})", (string isbn) => isbn)
+                           .Get("/authors/:id/works/:work", (int id, int work) => $"{id}-{work}")
+                           .ExecutionMode(mode);
+
+        await using var runner = await TestHost.RunAsync(inline, engine: engine);
+
+        await AssertContentAsync(runner, "/books/9783161484100", "9783161484100");
+
+        using var malformed = await runner.GetResponseAsync("/books/abc");
+        await malformed.AssertStatusAsync(HttpStatusCode.NotFound);
+
+        using var missing = await runner.GetResponseAsync("/books/");
+        await missing.AssertStatusAsync(HttpStatusCode.NotFound);
+
+        using var incomplete = await runner.GetResponseAsync("/authors/1/works/");
+        await incomplete.AssertStatusAsync(HttpStatusCode.NotFound);
+    }
+
     private static async Task AssertContentAsync(TestHost host, string path, string expected)
     {
         using var response = await host.GetResponseAsync(path);

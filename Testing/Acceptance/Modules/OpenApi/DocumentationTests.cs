@@ -169,6 +169,23 @@ public sealed class DocumentationTests
 
     [TestMethod]
     [MultiEngineTest]
+    public async Task TestDeclaredBodyTypeWithContentType(ServerEngine engine)
+    {
+        var api = Inline.Create()
+                        .Post([RequestBody("The book to import", Type = typeof(ImportedBook), ContentType = "application/vnd.book+json")] (Stream content) => content.Length);
+
+        var (_, op) = await Extensions.GetOperationAsync(engine, api);
+
+        var content = op.RequestBody?.Content?.Single();
+
+        Assert.AreEqual("application/vnd.book+json", content?.Key);
+        Assert.IsTrue(content?.Value.Schema?.Properties?.ContainsKey("isbn"));
+    }
+
+    public sealed record ImportedBook(string Isbn);
+
+    [TestMethod]
+    [MultiEngineTest]
     public async Task TestDeclaredDescriptionKeepsContent(ServerEngine engine)
     {
         var api = Inline.Create()

@@ -99,6 +99,35 @@ public sealed class SecurityTests
         }, engine, SecureUpgrade.Allow);
     }
 
+    [TestMethod]
+    [MultiEngineTest]
+    public async Task TestRedirectionPrefersCorrelatedPort(ServerEngine engine)
+    {
+        // as with 80 and 443, or 8080 and 8443
+        var insecurePort = TestHost.NextPort();
+        var correlatedPort = insecurePort + (443 - 80);
+
+        using var certificate = await Security.GetCertificateAsync();
+
+        var certificates = CertificateProvider.From(certificate);
+
+        await using var runner = new TestHost(Content.From(Resource.FromString("Hello Alice!")).Build(), serverEngine: engine);
+
+        runner.Host.Bind(IPAddress.Any, (ushort)insecurePort)
+                   .Bind(IPAddress.Any, (ushort)TestHost.NextPort(), certificates)
+                   .Bind(IPAddress.Any, (ushort)correlatedPort, certificates);
+
+        await runner.StartAsync();
+
+        using var client = TestHost.GetClient();
+
+        using var response = await client.GetAsync($"http://localhost:{insecurePort}/page");
+
+        await response.AssertStatusAsync(HttpStatusCode.MovedPermanently);
+
+        Assert.AreEqual($"https://localhost:{correlatedPort}/page", response.GetHeader("Location"));
+    }
+
     /// <summary>
     /// As a developer, I expect the query of the original request to be
     /// preserved when a request is redirected to the secure endpoint.

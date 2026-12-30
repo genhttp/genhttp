@@ -58,17 +58,24 @@ public sealed class RawWebsocketConnection : IAsyncDisposable
         _socket.NoDelay = true;
     }
 
-    public async Task InitializeStream()
+    public Task InitializeStream() => InitializeStream(CancellationToken.None);
+
+    /// <summary>
+    /// Connects to the upstream, including the TLS handshake for secure endpoints.
+    /// </summary>
+    /// <param name="token">Cancels the attempt to connect</param>
+    public async Task InitializeStream(CancellationToken token)
     {
-        await _socket.ConnectAsync(_host, _port);
+        await _socket.ConnectAsync(_host, _port, token);
 
         Stream = new NetworkStream(_socket, ownsSocket: true);
 
         if (_secure)
         {
             var sslStream = new SslStream(Stream, false);
-            await sslStream.AuthenticateAsClientAsync(_host);
             Stream = sslStream;
+
+            await sslStream.AuthenticateAsClientAsync(new SslClientAuthenticationOptions { TargetHost = _host }, token);
         }
 
         Pipe = new DuplexPipe(PipeReader.Create(Stream,
@@ -168,9 +175,15 @@ public sealed class RawWebsocketConnection : IAsyncDisposable
 
             try
             {
-                if (sequenceReader.TryReadTo(out ReadOnlySequence<byte> _, "\r\n\r\n"u8, advancePastDelimiter: true))
+                if (sequenceReader.TryReadTo(out ReadOnlySequence<byte> response, "\r\n\r\n"u8, advancePastDelimiter: true))
                 {
                     examined = consumed = sequenceReader.Position; // consumed up to here
+
+                    if (!IsSwitchingProtocols(response))
+                    {
+                        throw new ProviderException(ResponseStatus.BadGateway, "The upstream host refused to upgrade the connection.");
+                    }
+
                     return;
                 }
                 else
@@ -186,6 +199,13 @@ public sealed class RawWebsocketConnection : IAsyncDisposable
                 Pipe.Input.AdvanceTo(consumed, examined);
             }
         }
+    }
+
+    private static bool IsSwitchingProtocols(ReadOnlySequence<byte> response)
+    {
+        var reader = new SequenceReader<byte>(response);
+
+        return reader.IsNext("HTTP/1.1 101"u8);
     }
 
     private static (string host, int port, bool isDefaultPort, bool secure, ReadOnlyMemory<byte> route) GetHostPortAndSecurity(string url)

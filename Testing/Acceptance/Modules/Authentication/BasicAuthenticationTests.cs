@@ -125,6 +125,22 @@ public sealed class BasicAuthenticationTests
         await response.AssertStatusAsync(HttpStatusCode.Unauthorized);
     }
 
+    [TestMethod]
+    [MultiEngineTest]
+    public async Task TestCredentialsWithoutPasswordAreRejected(ServerEngine engine)
+    {
+        var content = GetContent().Authentication(BasicAuthentication.Create());
+
+        await using var runner = await TestHost.RunAsync(content, engine: engine);
+
+        var request = runner.GetRequest();
+        request.Headers.Add("Authorization", $"Basic {Convert.ToBase64String("just-a-user"u8)}");
+
+        using var response = await runner.GetResponseAsync(request);
+
+        await response.AssertStatusAsync(HttpStatusCode.Unauthorized);
+    }
+
     private static async Task<HttpResponseMessage> GetResponse(TestHost runner, string user, string password)
     {
         using var client = TestHost.GetClient(creds: new NetworkCredential(user, password));

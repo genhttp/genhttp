@@ -1,6 +1,7 @@
 ﻿using GenHTTP.Api.Infrastructure;
 using GenHTTP.Modules.Functional;
 using GenHTTP.Modules.Reflection;
+using System.Net;
 
 namespace GenHTTP.Testing.Acceptance.Modules.Reflection;
 
@@ -23,6 +24,30 @@ public sealed class ContentTests
         using var response = await host.GetResponseAsync();
 
         Assert.AreEqual(expectation, await response.GetContentAsync<MyType>());
+    }
+
+    [TestMethod]
+    [MultiEngineFrameworkTest]
+    public async Task TestContentTypeWithWhitespace(ServerEngine engine, ExecutionMode mode)
+    {
+        var handler = Inline.Create()
+                            .Post((MyType value) => value.Id)
+                            .ExecutionMode(mode);
+
+        await using var host = await TestHost.RunAsync(handler, engine: engine);
+
+        var request = host.GetRequest(method: HttpMethod.Post);
+
+        request.Content = new StringContent("""{"id":42}""");
+
+        request.Content.Headers.Remove("Content-Type");
+        request.Content.Headers.TryAddWithoutValidation("Content-Type", "application/json ; charset=utf-8");
+
+        using var response = await host.GetResponseAsync(request);
+
+        await response.AssertStatusAsync(HttpStatusCode.OK);
+
+        Assert.AreEqual("42", await response.GetContentAsync());
     }
 
     [TestMethod]

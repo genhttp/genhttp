@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 namespace GenHTTP.Modules.Websockets.Protocol;
 
 public enum FrameErrorType
@@ -15,6 +17,7 @@ public enum FrameErrorType
     /// <summary>
     /// A reserved bit of the frame header is set, although no extension giving it a meaning was negotiated (RFC 6455, 5.2).
     /// </summary>
+    [SuppressMessage("Major Code Smell", "S4016", Justification = "Refers to the reserved bits of RFC 6455, not to a member kept for later use")]
     InvalidReservedBits,
 
     /// <summary>

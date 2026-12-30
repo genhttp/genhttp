@@ -96,4 +96,30 @@ public class MethodTest
         Assert.AreEqual("2", response.GetContentHeader("Content-Length"));
     }
 
+    [TestMethod]
+    [MultiEngineFrameworkTest]
+    public async Task TestResourceWithSeveralMethods(ServerEngine engine, ExecutionMode mode)
+    {
+        var app = Inline.Create()
+                        .Head("/files/:id", (int id) => new string('x', id))
+                        .Delete("/files/:id", (int id) => $"Deleted {id}")
+                        .ExecutionMode(mode);
+
+        await using var host = await TestHost.RunAsync(app, engine: engine);
+
+        using var head = await host.GetResponseAsync(host.GetRequest("/files/12", HttpMethod.Head));
+
+        await head.AssertStatusAsync(HttpStatusCode.OK);
+        Assert.AreEqual("12", head.GetContentHeader("Content-Length"));
+
+        using var delete = await host.GetResponseAsync(host.GetRequest("/files/12", HttpMethod.Delete));
+
+        await delete.AssertStatusAsync(HttpStatusCode.OK);
+        Assert.AreEqual("Deleted 12", await delete.GetContentAsync());
+
+        using var other = await host.GetResponseAsync(host.GetRequest("/files/12", HttpMethod.Get));
+
+        await other.AssertStatusAsync(HttpStatusCode.MethodNotAllowed);
+    }
+
 }

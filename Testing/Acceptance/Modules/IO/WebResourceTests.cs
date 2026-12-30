@@ -7,6 +7,7 @@ using GenHTTP.Api.Protocol;
 using GenHTTP.Modules.Files;
 using GenHTTP.Modules.IO;
 using GenHTTP.Modules.Layouting;
+using GenHTTP.Testing.Acceptance.Utilities;
 
 namespace GenHTTP.Testing.Acceptance.Modules.IO;
 
@@ -55,6 +56,62 @@ public class WebResourceTests
 
         Assert.AreEqual("application/json", response.GetContentHeader("Content-Type"));
         Assert.AreEqual("attachment; filename=\"Test.txt\"", response.GetContentHeader("Content-Disposition"));
+    }
+
+    [TestMethod]
+    [MultiEngineTest]
+    public async Task TestChangesOfSourceAreDetected(ServerEngine engine)
+    {
+        var modified = new DateTime(2024, 1, 1, 12, 0, 0, DateTimeKind.Utc);
+
+        var source = new FunctionalHandler(r => r.Respond()
+                                                 .Content("Hello World")
+                                                 .Header("Last-Modified", modified.ToString("r"))
+                                                 .Build());
+
+        await using var upstream = await TestHost.RunAsync(source, defaults: false, engine: engine);
+
+        await using var runner = await TestHost.RunAsync(Content.From(Resource.FromWeb(upstream.GetUrl("/file.txt"))), engine: engine);
+
+        var first = await GetETagAsync(runner);
+
+        Assert.AreEqual(first, await GetETagAsync(runner));
+
+        modified = modified.AddDays(1);
+
+        Assert.AreNotEqual(first, await GetETagAsync(runner));
+    }
+
+    [TestMethod]
+    [MultiEngineTest]
+    public async Task TestUnavailableSourceIsNotServed(ServerEngine engine)
+    {
+        await using var upstream = await TestHost.RunAsync(Layout.Create(), engine: engine);
+
+        var resource = Resource.FromWeb(upstream.GetUrl("/missing.txt")).Build();
+
+        var handler = new AsyncFunctionalHandler(async r =>
+        {
+            await using var content = await resource.GetContentAsync();
+            return r.Respond().Content("Should not be reached").Build();
+        });
+
+        await using var runner = await TestHost.RunAsync(handler, engine: engine);
+
+        using var response = await runner.GetResponseAsync();
+
+        await response.AssertStatusAsync(HttpStatusCode.InternalServerError);
+    }
+
+    private static async Task<string> GetETagAsync(TestHost runner)
+    {
+        using var response = await runner.GetResponseAsync();
+
+        await response.AssertStatusAsync(HttpStatusCode.OK);
+
+        Assert.AreEqual("Hello World", await response.GetContentAsync());
+
+        return response.GetHeader("ETag")!;
     }
 
     [TestMethod]

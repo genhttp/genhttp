@@ -39,12 +39,12 @@ public sealed class RawWebSocketClient : IAsyncDisposable
         var requestBytes = Encoding.ASCII.GetBytes(request);
         await _socket.SendAsync(requestBytes, SocketFlags.None, token).ConfigureAwait(false);
 
-        // Read handshake response
+        // Read handshake response, but not the frames that might already follow it
         var buffer = new byte[4096];
         var received = 0;
         while (true)
         {
-            int read = await _socket.ReceiveAsync(buffer.AsMemory(received), SocketFlags.None, token)
+            int read = await _socket.ReceiveAsync(buffer.AsMemory(received, 1), SocketFlags.None, token)
                                     .ConfigureAwait(false);
 
             if (read == 0)
@@ -52,8 +52,7 @@ public sealed class RawWebSocketClient : IAsyncDisposable
 
             received += read;
 
-            var headerText = Encoding.ASCII.GetString(buffer, 0, received);
-            if (headerText.Contains("\r\n\r\n", StringComparison.Ordinal))
+            if (buffer.AsSpan(0, received).EndsWith("\r\n\r\n"u8))
                 break;
         }
 

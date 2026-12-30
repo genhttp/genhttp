@@ -118,6 +118,38 @@ public sealed class CorsTests
         Assert.AreEqual("Origin", response.GetHeader("Vary"));
     }
 
+    [TestMethod]
+    [MultiEngineTest]
+    public async Task TestApiWithCredentials(ServerEngine engine)
+    {
+        var policy = CorsPolicy.Restrictive()
+                               .Add("https://app.example.com", [RequestMethod.Get, RequestMethod.Post], ["Content-Type", "X-Token"], [], true);
+
+        await using var runner = await GetRunnerAsync(policy, engine);
+
+        var preflight = runner.GetRequest("/t", HttpMethod.Options);
+        preflight.Headers.Add("Origin", "https://app.example.com");
+
+        using var response = await runner.GetResponseAsync(preflight);
+
+        await response.AssertStatusAsync(HttpStatusCode.NoContent);
+
+        Assert.AreEqual("https://app.example.com", response.GetHeader("Access-Control-Allow-Origin"));
+        Assert.AreEqual("GET, POST", response.GetHeader("Access-Control-Allow-Methods"));
+        Assert.AreEqual("Content-Type, X-Token", response.GetHeader("Access-Control-Allow-Headers"));
+        Assert.AreEqual("true", response.GetHeader("Access-Control-Allow-Credentials"));
+
+        Assert.IsFalse(response.Headers.Contains("Access-Control-Expose-Headers"));
+
+        var foreign = runner.GetRequest("/t");
+        foreign.Headers.Add("Origin", "https://evil.example.com");
+
+        using var refused = await runner.GetResponseAsync(foreign);
+
+        Assert.IsFalse(refused.Headers.Contains("Access-Control-Allow-Origin"));
+        Assert.IsFalse(refused.Headers.Contains("Access-Control-Allow-Credentials"));
+    }
+
     private static async Task<TestHost> GetRunnerAsync(CorsPolicyBuilder policy, ServerEngine engine)
     {
         var handler = Layout.Create()

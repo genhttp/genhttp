@@ -94,6 +94,31 @@ public sealed class ListingTests
     }
 
     [TestMethod]
+    [MultiEngineTest]
+    public async Task TestVirtualTree(ServerEngine engine)
+    {
+        var tree = VirtualTree.Create()
+                              .Add("embedded", ResourceTree.FromAssembly("Resources"))
+                              .Add("notes.txt", Resource.FromString("Notes").Name("notes.txt").Build());
+
+        await using var runner = await TestHost.RunAsync(Listing.From(tree), engine: engine);
+
+        using var root = await runner.GetResponseAsync("/");
+
+        var rootListing = await root.GetContentAsync();
+
+        AssertX.Contains("embedded", rootListing);
+        AssertX.Contains("notes.txt", rootListing);
+
+        using var nested = await runner.GetResponseAsync("/embedded/");
+
+        var nestedListing = await nested.GetContentAsync();
+
+        AssertX.Contains("Subdirectory", nestedListing);
+        AssertX.Contains("File.txt", nestedListing);
+    }
+
+    [TestMethod]
     public void TestConcernChaining()
     {
         var listing = Listing.From(ResourceTree.FromDirectory("./"));

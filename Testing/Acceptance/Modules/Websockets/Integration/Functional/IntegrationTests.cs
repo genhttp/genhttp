@@ -6,6 +6,8 @@ using GenHTTP.Api.Protocol;
 using GenHTTP.Modules.Conversion;
 using GenHTTP.Modules.Conversion.Serializers.Json;
 using GenHTTP.Modules.Websockets;
+using GenHTTP.Modules.Websockets.Protocol;
+using GenHTTP.Testing.Acceptance.Modules.Websockets.RawClient;
 
 using GenHTTP.Testing.Acceptance.Utilities;
 
@@ -174,6 +176,7 @@ public sealed class IntegrationTests
     public async Task TestServerFunctionalFragmentedSegmentedNoAllocations(ServerEngine engine)
     {
         var websocket = GenHTTP.Modules.Websockets.Websocket.Functional()
+            .DoNotAllocateFrameData()
             .OnConnected(_ => ValueTask.CompletedTask)
             .OnMessage((c, m) => c.WriteAsync(m.Data))
             .OnContinue((c, m) => c.WriteAsync(m.Data))
@@ -186,6 +189,61 @@ public sealed class IntegrationTests
         await using var host = await TestHost.RunAsync(websocket, engine: engine);
 
         await Client.ExecuteFragmentedWithContinuationFrames("127.0.0.1", host.Port);
+    }
+
+    [TestMethod]
+    [MultiEngineTest]
+    public async Task TestBinaryMessages(ServerEngine engine)
+    {
+        var websocket = GenHTTP.Modules.Websockets.Websocket.Functional()
+                               .OnBinary((c, m) => c.WriteAsync(m.Data, FrameType.Binary));
+
+        await using var host = await TestHost.RunAsync(websocket, engine: engine);
+
+        await using var client = new RawWebSocketClient();
+        await client.ConnectAsync("127.0.0.1", host.Port);
+
+        await SendAsync(client, [1, 2, 3], 0x2);
+
+        var (opcode, _, payload) = await client.ReceiveFrameAsync();
+
+        Assert.AreEqual((byte)0x2, opcode);
+        CollectionAssert.AreEqual(new byte[] { 1, 2, 3 }, payload);
+    }
+
+    [TestMethod]
+    [MultiEngineTest]
+    public async Task TestHeartbeat(ServerEngine engine)
+    {
+        var websocket = GenHTTP.Modules.Websockets.Websocket.Functional()
+                               .OnConnected(c => c.PingAsync())
+                               .OnPing((c, _) => c.PongAsync("still here"u8.ToArray()))
+                               .OnPong((c, _) => c.WriteAsync("alive"u8.ToArray()));
+
+        await using var host = await TestHost.RunAsync(websocket, engine: engine);
+
+        await using var client = new RawWebSocketClient();
+        await client.ConnectAsync("127.0.0.1", host.Port);
+
+        var (ping, _, _) = await client.ReceiveFrameAsync();
+        Assert.AreEqual((byte)0x9, ping);
+
+        await SendAsync(client, [], 0xA);
+        Assert.AreEqual("alive", await client.ReceiveTextFrameAsync());
+
+        await SendAsync(client, [], 0x9);
+
+        var (pong, _, payload) = await client.ReceiveFrameAsync();
+
+        Assert.AreEqual((byte)0xA, pong);
+        Assert.AreEqual("still here", Encoding.UTF8.GetString(payload));
+    }
+
+    private static Task SendAsync(RawWebSocketClient client, byte[] payload, byte opcode)
+    {
+        var frame = RawWebSocketClient.BuildClientFrame(payload, opcode, fin: true);
+
+        return client.SendRawInChunksAsync(frame, frame.Length);
     }
 
 }

@@ -89,6 +89,28 @@ public sealed class CookieTests
 
     [TestMethod]
     [MultiEngineTest]
+    public async Task TestTrailingSeparatorIsIgnored(ServerEngine engine)
+    {
+        var count = 0;
+
+        var handler = new FunctionalHandler(r =>
+        {
+            count = r.Header.Headers.GetCookies().Count;
+            return r.Respond().Build();
+        });
+
+        await using var runner = await TestHost.RunAsync(handler, engine: engine);
+
+        var request = runner.GetRequest();
+        request.Headers.Add("Cookie", "first=1;  second=2; ;");
+
+        using var _ = await runner.GetResponseAsync(request);
+
+        Assert.AreEqual(2, count);
+    }
+
+    [TestMethod]
+    [MultiEngineTest]
     public async Task TestCookiesCanBeLookedUpByName(ServerEngine engine)
     {
         string? cookie = null;
@@ -174,6 +196,43 @@ public sealed class CookieTests
         var expected = $"session=abc123; Expires={expires.UtcDateTime:r}";
 
         CollectionAssert.AreEqual(new[] { expected }, values?.ToList());
+    }
+
+    [TestMethod]
+    [MultiEngineTest]
+    public async Task TestCookieCanBeDeleted(ServerEngine engine)
+    {
+        var options = new CookieOptions
+        {
+            MaxAge = TimeSpan.FromSeconds(-1),
+            SameSite = SameSite.Lax
+        };
+
+        await AssertCookieAsync(engine, options, "session=; Max-Age=-1; SameSite=Lax", string.Empty);
+    }
+
+    [TestMethod]
+    [MultiEngineTest]
+    public async Task TestCrossSiteCookieCanBeWritten(ServerEngine engine)
+    {
+        var options = new CookieOptions
+        {
+            Secure = true,
+            SameSite = SameSite.None
+        };
+
+        await AssertCookieAsync(engine, options, "session=abc123; Secure; SameSite=None", "abc123");
+    }
+
+    private static async Task AssertCookieAsync(ServerEngine engine, CookieOptions options, string expected, string value)
+    {
+        var handler = new FunctionalHandler(r => r.Respond().Cookie("session", value, options).Build());
+
+        await using var runner = await TestHost.RunAsync(handler, engine: engine);
+
+        using var response = await runner.GetResponseAsync();
+
+        Assert.AreEqual(expected, response.GetHeader("Set-Cookie"));
     }
 
     [TestMethod]
