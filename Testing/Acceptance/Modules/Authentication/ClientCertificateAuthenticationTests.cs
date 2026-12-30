@@ -20,7 +20,7 @@ public class ClientCertificateAuthenticationTests
 
     #region Supporting data structures
 
-    public class ConfigurableValidator : IMutualTlsValidator
+    public class ConfigurableValidator : IMutualTlsValidator, GenHTTP.Engine.Boring.IMutualTlsValidator
     {
 
         public Func<X509Certificate?, X509Chain?, SslPolicyErrors, bool>? Validator { get; set; }
@@ -125,7 +125,7 @@ public class ClientCertificateAuthenticationTests
     {
         var certificate = await Utilities.Security.GetCertificateAsync();
 
-        // the client presents this certificate too, and the ioxide engine checks its chain against the anchors named here
+        // the client presents this certificate too, and the ioxide and Boring engines check its chain against the anchors named here
         validator.ClientCaPem = certificate.ExportCertificatePem();
 
         var provider = CertificateProvider.From(certificate);

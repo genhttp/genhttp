@@ -27,6 +27,7 @@
     <ItemGroup>
         <InternalsVisibleTo Include="GenHTTP.Testing.Acceptance" />
         <InternalsVisibleTo Include="GenHTTP.Engine.Ioxide" />
+        <InternalsVisibleTo Include="GenHTTP.Engine.Boring" />
     </ItemGroup>
 
 </Project>

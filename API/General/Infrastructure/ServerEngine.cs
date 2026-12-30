@@ -31,6 +31,11 @@ public enum ServerEngine
     /// <summary>
     /// A custom implementation that is not shipped with the default SDK.
     /// </summary>
-    Custom
+    Custom,
+
+    /// <summary>
+    /// Linux engine based on epoll, which serves requests on the .NET thread pool.
+    /// </summary>
+    Boring
     
 }

@@ -25,6 +25,7 @@
 
     <ItemGroup>
         <ProjectReference Include="..\..\Engine\Ioxide\GenHTTP.Engine.Ioxide.csproj"/>
+        <ProjectReference Include="..\..\Engine\Boring\GenHTTP.Engine.Boring.csproj"/>
     </ItemGroup>
 
     <ItemGroup>

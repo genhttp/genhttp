@@ -13,6 +13,7 @@
         <Project Path="Benchmarks/GenHTTP.Benchmarks.csproj" />
     </Folder>
     <Folder Name="/Engine/">
+        <Project Path="Engine\Boring\GenHTTP.Engine.Boring.csproj" />
         <Project Path="Engine\Internal\GenHTTP.Engine.Internal.csproj" />
         <Project Path="Engine\Ioxide\GenHTTP.Engine.Ioxide.csproj" />
         <Project Path="Engine\Kestrel\GenHTTP.Engine.Kestrel.csproj" />
@@ -54,8 +55,12 @@
     </Folder>
     <Folder Name="/Packages/">
         <File Path="Packages\GenHTTP.Core.nuspec" />
+        <File Path="Packages/GenHTTP.Core.Boring.md" />
+        <File Path="Packages/GenHTTP.Core.Boring.nuspec" />
         <File Path="Packages/GenHTTP.Core.Ioxide.md" />
         <File Path="Packages/GenHTTP.Core.Ioxide.nuspec" />
+        <File Path="Packages/GenHTTP.Full.Boring.md" />
+        <File Path="Packages/GenHTTP.Full.Boring.nuspec" />
         <File Path="Packages/GenHTTP.Full.Ioxide.md" />
         <File Path="Packages/GenHTTP.Full.Ioxide.nuspec" />
         <File Path="Packages/GenHTTP.Full.Kestrel.md" />
