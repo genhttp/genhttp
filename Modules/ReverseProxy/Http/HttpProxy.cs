@@ -108,7 +108,7 @@ public sealed class HttpProxy : IHandler
 
             if (!ReservedRequestHeaders.Contains(key))
             {
-                if (key.StartsWith("Content-"))
+                if (key.StartsWith("Content-", StringComparison.OrdinalIgnoreCase))
                 {
                     req.Content?.Headers.Add(key, value);
                 }
@@ -222,7 +222,14 @@ public sealed class HttpProxy : IHandler
 
     private static bool HasBody(HttpResponseMessage response)
     {
-        return response.Content.Headers.ContentType is not null && response.StatusCode != HttpStatusCode.NoContent;
+        if (response.StatusCode is HttpStatusCode.NoContent or HttpStatusCode.NotModified)
+        {
+            return false;
+        }
+
+        var headers = response.Content.Headers;
+
+        return headers.ContentType is not null || headers.ContentLength != 0;
     }
 
     private string RewriteLocation(string location, IRequest request)

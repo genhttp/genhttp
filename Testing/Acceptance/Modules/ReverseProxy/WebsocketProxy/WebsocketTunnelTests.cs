@@ -43,9 +43,10 @@ public class WebsocketTunnelTests
     }
 
     [TestMethod]
-    public async Task TestBasics()
+    [MultiEngineTest]
+    public async Task TestBasics(ServerEngine engine)
     {
-        (TestSetup setup, int port) = await TestSetup.CreateAsync();
+        (TestSetup setup, int port) = await TestSetup.CreateAsync(engine);
 
         var client = new ClientWebSocket();
         
@@ -62,11 +63,72 @@ public class WebsocketTunnelTests
         var responseBuffer = new byte[message.Length];
         await client.ReceiveAsync(new ArraySegment<byte>(responseBuffer), CancellationToken.None);
 
-        Assert.AreEqual("Hello from the other side?", Encoding.UTF8.GetString(message));
+        Assert.AreEqual("Hello from the other side?", Encoding.UTF8.GetString(responseBuffer));
 
         await setup.DisposeAsync();
     }
     
+    [TestMethod]
+    [MultiEngineTest]
+    public async Task TestTunnelIsClosedWithTheClient(ServerEngine engine)
+    {
+        var closed = new TaskCompletionSource();
+
+        var websocket = GenHTTP.Modules.Websockets.Websocket.Functional()
+                               .OnClose(async (connection, _) =>
+                               {
+                                   await connection.CloseAsync();
+                                   closed.TrySetResult();
+                               });
+
+        await using var upstream = await TestHost.RunAsync(websocket, defaults: false, engine: engine);
+
+        await using var runner = await TestHost.RunAsync(Proxy.Create().Upstream(upstream.GetUrl()), engine: engine);
+
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+
+        using var client = new ClientWebSocket();
+
+        await client.ConnectAsync(new Uri($"ws://localhost:{runner.Port}"), timeout.Token);
+
+        await client.CloseAsync(WebSocketCloseStatus.NormalClosure, null, timeout.Token);
+
+        Assert.AreEqual(WebSocketState.Closed, client.State);
+        Assert.AreEqual(WebSocketCloseStatus.NormalClosure, client.CloseStatus);
+
+        await closed.Task.WaitAsync(timeout.Token);
+    }
+
+    [TestMethod]
+    [MultiEngineTest]
+    public async Task TestUnreachableUpstream(ServerEngine engine)
+    {
+        // nobody is listening here
+        await AssertBadGatewayAsync(engine, $"http://localhost:{TestHost.NextPort()}");
+    }
+
+    [TestMethod]
+    [MultiEngineTest]
+    public async Task TestUpstreamRefusingToUpgrade(ServerEngine engine)
+    {
+        await using var upstream = await TestHost.RunAsync(Layout.Create(), engine: engine);
+
+        await AssertBadGatewayAsync(engine, upstream.GetUrl());
+    }
+
+    private static async Task AssertBadGatewayAsync(ServerEngine engine, string upstream)
+    {
+        await using var runner = await TestHost.RunAsync(Proxy.Create().Upstream(upstream), engine: engine);
+
+        using var client = new ClientWebSocket();
+
+        client.Options.CollectHttpResponseDetails = true;
+
+        await Assert.ThrowsExactlyAsync<WebSocketException>(() => client.ConnectAsync(new Uri($"ws://localhost:{runner.Port}"), CancellationToken.None));
+
+        Assert.AreEqual(HttpStatusCode.BadGateway, client.HttpStatusCode);
+    }
+
     private class TestSetup : IAsyncDisposable
     {
         private readonly TestHost _target;
@@ -79,9 +141,9 @@ public class WebsocketTunnelTests
 
         public TestHost Runner { get; }
 
-        public static async Task<(TestSetup, int)> CreateAsync()
+        public static async Task<(TestSetup, int)> CreateAsync(ServerEngine engine)
         {
-            var upstreamServer = new TestHost(Layout.Create().Build(), false);
+            var upstreamServer = new TestHost(Layout.Create().Build(), false, serverEngine: engine);
 
             await upstreamServer.Host.Handler(GenHTTP.Modules.Websockets.Websocket.Functional()
                     .OnConnected(_ =>
@@ -102,7 +164,7 @@ public class WebsocketTunnelTests
             var proxy = Proxy.Create()
                 .Upstream("http://localhost:" + upstreamServer.Port);
 
-            var runner = new TestHost(Layout.Create().Build());
+            var runner = new TestHost(Layout.Create().Build(), serverEngine: engine);
 
             await runner.Host.Handler(proxy)
                 .StartAsync();

@@ -11,6 +11,8 @@ public sealed class WebsocketTunnelContent : IResponseContent
 
     private readonly RawWebsocketConnection _rawWebsocketConnection;
 
+    private readonly IRequest? _request;
+
     #region Get-/Setters
 
     public ulong? Length => null!;
@@ -23,6 +25,24 @@ public sealed class WebsocketTunnelContent : IResponseContent
 
     #region Initialization
 
+    /// <summary>
+    /// Creates a tunnel that relays data between the client and the upstream.
+    /// </summary>
+    /// <param name="request">The request to be upgraded, used to read the data sent by the client</param>
+    /// <param name="rawWebsocketConnection">The upgraded connection to the upstream</param>
+    public WebsocketTunnelContent(IRequest request, RawWebsocketConnection rawWebsocketConnection) : this(rawWebsocketConnection)
+    {
+        _request = request;
+    }
+
+    /// <summary>
+    /// Creates a tunnel that reads the data sent by the client from the response stream.
+    /// </summary>
+    /// <param name="rawWebsocketConnection">The upgraded connection to the upstream</param>
+    /// <remarks>
+    /// Not supported by all engines, as the response stream might be write-only. Pass the
+    /// request to be independent of the engine.
+    /// </remarks>
     public WebsocketTunnelContent(RawWebsocketConnection rawWebsocketConnection)
     {
         _rawWebsocketConnection = rawWebsocketConnection;
@@ -44,7 +64,7 @@ public sealed class WebsocketTunnelContent : IResponseContent
         const int rxMaxBufferSize = 4096 * 4;
         const int txMaxBufferSize = 4096 * 4;
 
-        var downstreamPipe = new DuplexPipe(PipeReader.Create(target,
+        var downstreamPipe = new DuplexPipe(_request?.Upgrade() ?? PipeReader.Create(target,
                 new StreamPipeReaderOptions(
                     MemoryPool<byte>.Shared,
                     leaveOpen: true,
