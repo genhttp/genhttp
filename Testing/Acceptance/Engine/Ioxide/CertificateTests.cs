@@ -119,6 +119,48 @@ public sealed class CertificateTests
     }
 
     [IoxideTestMethod]
+    public async Task TestFailedRenewalKeepsTheCertificate()
+    {
+        var dir = IoxideCertificates.Isolated();
+
+        var (certificate, key) = IoxideCertificates.Create("localhost", dir);
+
+        var port = (ushort)TestHost.NextPort();
+
+        var server = Build().Bind(IPAddress.Loopback, port, new FileCertificateProvider(certificate, key));
+
+        await server.StartAsync();
+
+        try
+        {
+            var before = await IoxideCertificates.SerialAsync(port);
+
+            var instance = (server.Instance as IoxideServer)!;
+
+            // The renewal wrote something that is no certificate ...
+            await File.WriteAllTextAsync(certificate, "-----BEGIN CERTIFICATE-----");
+
+            Assert.Throws<Exception>(() => instance.ReloadCertificates());
+            Assert.AreEqual(before, await IoxideCertificates.SerialAsync(port));
+
+            // ... or removed the files without writing new ones.
+            File.Delete(key);
+
+            Assert.Throws<Exception>(() => instance.ReloadCertificates());
+            Assert.AreEqual(before, await IoxideCertificates.SerialAsync(port));
+
+            File.Delete(certificate);
+
+            Assert.Throws<Exception>(() => instance.ReloadCertificates());
+            Assert.AreEqual(before, await IoxideCertificates.SerialAsync(port));
+        }
+        finally
+        {
+            await server.StopAsync();
+        }
+    }
+
+    [IoxideTestMethod]
     public async Task TestCertificatesRotateOnEveryReactor()
     {
         // The reactors of a port share its contexts, so the server rotates them through one of its

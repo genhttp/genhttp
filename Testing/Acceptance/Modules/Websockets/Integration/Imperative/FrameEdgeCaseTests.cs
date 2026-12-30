@@ -16,7 +16,7 @@ public sealed class FrameEdgeCaseTests
     [MultiEngineTest]
     public async Task TestPingInterruptsSegmentedMessage(ServerEngine engine)
     {
-        var websocket = GenHTTP.Modules.Websockets.Websocket.Imperative().Handler(new EchoAllHandler());
+        var websocket = GenHTTP.Modules.Websockets.Websocket.Imperative().Handler<EchoAllHandler>();
 
         await using var host = await TestHost.RunAsync(websocket, engine: engine);
 

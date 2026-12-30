@@ -4,6 +4,8 @@ using GenHTTP.Api.Infrastructure;
 using GenHTTP.Modules.Compression.Algorithms;
 using GenHTTP.Modules.Files;
 using GenHTTP.Modules.Files.Multi;
+using GenHTTP.Modules.IO;
+using GenHTTP.Modules.Layouting;
 using GenHTTP.Testing.Acceptance.Utilities;
 
 namespace GenHTTP.Testing.Acceptance.Modules.Files;
@@ -104,6 +106,42 @@ public sealed class AssetsFilesTests
 
             await response.AssertStatusAsync(HttpStatusCode.NotFound);
         });
+    }
+
+    [TestMethod]
+    [MultiEngineTest]
+    public async Task TestFileNamesWithSpecialCharacters(ServerEngine engine)
+    {
+        var dir = Directory.CreateTempSubdirectory();
+
+        // expands to more than 256 bytes when encoded
+        var longName = $"{new string('ä', 100)}.txt";
+
+        await File.WriteAllTextAsync(Path.Combine(dir.FullName, "My Report (final).txt"), "Report");
+        await File.WriteAllTextAsync(Path.Combine(dir.FullName, longName), "Long");
+
+        var app = Layout.Create()
+                        .Add("files", Assets.From(dir))
+                        .Add("tree", Assets.From(ResourceTree.FromDirectory(dir)));
+
+        await using var host = await TestHost.RunAsync(app, engine: engine);
+
+        foreach (var root in new[] { "files", "tree" })
+        {
+            using var spaces = await host.GetResponseAsync($"/{root}/{Uri.EscapeDataString("My Report (final).txt")}");
+
+            await spaces.AssertStatusAsync(HttpStatusCode.OK);
+            Assert.AreEqual("Report", await spaces.GetContentAsync());
+
+            using var umlauts = await host.GetResponseAsync($"/{root}/{Uri.EscapeDataString(longName)}");
+
+            await umlauts.AssertStatusAsync(HttpStatusCode.OK);
+            Assert.AreEqual("Long", await umlauts.GetContentAsync());
+
+            using var folder = await host.GetResponseAsync($"/{root}/");
+
+            await folder.AssertStatusAsync(HttpStatusCode.NotFound);
+        }
     }
 
     [TestMethod]

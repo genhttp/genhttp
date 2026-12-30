@@ -114,6 +114,32 @@ public sealed class ForwardingTests
 
     [TestMethod]
     [MultiEngineTest]
+    public async Task TestPortsAreIgnored(ServerEngine engine)
+    {
+        var forwardings = await GetForwardingsAsync(engine, request =>
+        {
+            request.Headers.Add("X-Forwarded-For", "85.192.1.5:4711");
+        });
+
+        Assert.HasCount(1, forwardings);
+        Assert.AreEqual(IPAddress.Parse("85.192.1.5"), forwardings[0].For);
+    }
+
+    [TestMethod]
+    [MultiEngineTest]
+    public async Task TestMalformedEntriesAreIgnored(ServerEngine engine)
+    {
+        var forwardings = await GetForwardingsAsync(engine, request =>
+        {
+            request.Headers.Add("Forwarded", "secret, for=\"\"; =unnamed, for=\"[2001:db8::1\", by=10.0.0.1");
+        });
+
+        Assert.HasCount(1, forwardings);
+        Assert.AreEqual(IPAddress.Parse("10.0.0.1"), forwardings[0].By);
+    }
+
+    [TestMethod]
+    [MultiEngineTest]
     public async Task TestInvalidValuesAreIgnored(ServerEngine engine)
     {
         var forwardings = await GetForwardingsAsync(engine, request =>

@@ -48,6 +48,30 @@ public sealed class ResultTests
 
     [TestMethod]
     [MultiEngineFrameworkTest]
+    public async Task TestGeneratedStreamIsSentFromTheStart(ServerEngine engine, ExecutionMode mode)
+    {
+        var inline = Inline.Create()
+                           .Get(() =>
+                           {
+                               var stream = new MemoryStream();
+
+                               stream.Write("Hello World!"u8);
+
+                               return stream;
+                           })
+                           .ExecutionMode(mode);
+
+        await using var runner = await TestHost.RunAsync(inline, engine: engine);
+
+        using var response = await runner.GetResponseAsync();
+
+        await response.AssertStatusAsync(HttpStatusCode.OK);
+
+        Assert.AreEqual("Hello World!", await response.GetContentAsync());
+    }
+
+    [TestMethod]
+    [MultiEngineFrameworkTest]
     public async Task TestStreamsCanBeWrapped(ServerEngine engine, ExecutionMode mode)
     {
         var stream = new MemoryStream("Hello World!"u8.ToArray());

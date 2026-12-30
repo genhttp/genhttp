@@ -153,6 +153,36 @@ public sealed class InlineTests
 
     [TestMethod]
     [MultiEngineFrameworkTest]
+    public async Task TestOtherFormatsCanBeRequested(ServerEngine engine, ExecutionMode mode)
+    {
+        var inline = Inline.Create()
+                           .Get(() => new MyClass("Hello World!", 42, 1.5))
+                           .ExecutionMode(mode);
+
+        await using var host = await TestHost.RunAsync(inline, engine: engine);
+
+        await AssertFormatAsync("application/x-www-form-urlencoded", "String=Hello%20World!&Int=42&Double=1.5");
+        await AssertFormatAsync("application/yaml", "int: 42");
+
+        async Task AssertFormatAsync(string format, string expected)
+        {
+            var request = host.GetRequest();
+            request.Headers.Add("Accept", format);
+
+            using var response = await host.GetResponseAsync(request);
+
+            await response.AssertStatusAsync(HttpStatusCode.OK);
+
+            Assert.AreEqual(format, response.GetContentHeader("Content-Type"));
+            AssertX.Contains(expected, await response.GetContentAsync());
+
+            // allows the client to cache the entity
+            Assert.IsNotNull(response.GetHeader("ETag"));
+        }
+    }
+
+    [TestMethod]
+    [MultiEngineFrameworkTest]
     public async Task TestPostJson(ServerEngine engine, ExecutionMode mode)
     {
         await using var host = await TestHost.RunAsync(Inline.Create().Post((MyClass input) => input).ExecutionMode(mode), engine: engine);

@@ -2,6 +2,7 @@
 using GenHTTP.Api.Infrastructure;
 using GenHTTP.Modules.IO;
 using GenHTTP.Modules.LoadBalancing;
+using GenHTTP.Testing.Acceptance.Utilities;
 
 namespace GenHTTP.Testing.Acceptance.Modules.LoadBalancing;
 
@@ -97,4 +98,11 @@ public sealed class LoadBalancerTests
 
         await response.AssertStatusAsync(HttpStatusCode.NotFound);
     }
+
+    [TestMethod]
+    public void TestChaining()
+    {
+        Chain.Works(LoadBalancer.Create());
+    }
+
 }

@@ -62,6 +62,25 @@ public sealed class BodyArgumentsTests
         Assert.AreEqual("0", await response.GetContentAsync());
     }
 
+    [TestMethod]
+    [MultiEngineFrameworkTest]
+    public async Task TestUnusualForms(ServerEngine engine, ExecutionMode mode)
+    {
+        var handler = Inline.Create()
+                            .Post((BodyArguments args) => $"{args.Count}|{args.GetEntry("discount")}|{args.GetEntry("newsletter")}")
+                            .ExecutionMode(mode);
+
+        await using var host = await TestHost.RunAsync(handler, engine: engine);
+
+        using var sloppy = await PostAsync(host, new StringContent("discount=50%&&newsletter&code=%zz", null, "application/x-www-form-urlencoded"));
+
+        Assert.AreEqual("3|50%|", await sloppy.GetContentAsync());
+
+        using var empty = await PostAsync(host, new StringContent("", null, "application/x-www-form-urlencoded"));
+
+        Assert.AreEqual("0||", await empty.GetContentAsync());
+    }
+
     private static Task<HttpResponseMessage> PostAsync(TestHost host, HttpContent content)
     {
         var request = host.GetRequest(method: HttpMethod.Post);

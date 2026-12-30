@@ -1,5 +1,6 @@
 ﻿using System.Net;
 using GenHTTP.Api.Infrastructure;
+using GenHTTP.Modules.Authentication;
 using GenHTTP.Modules.Layouting;
 using GenHTTP.Modules.Redirects;
 
@@ -83,6 +84,27 @@ public sealed class RedirectTests
         using var response = await runner.GetResponseAsync("/redirect/");
 
         Assert.AreEqual("/me/to/", new Uri(response.GetHeader("Location")!).AbsolutePath);
+    }
+
+    [TestMethod]
+    [MultiEngineTest]
+    public async Task TestRedirectCanBeProtected(ServerEngine engine)
+    {
+        var redirect = Redirect.To("https://example.com/")
+                               .Add(BasicAuthentication.Create().Add("user", "password"));
+
+        await using var runner = await TestHost.RunAsync(redirect, engine: engine);
+
+        using var anonymous = await runner.GetResponseAsync();
+
+        await anonymous.AssertStatusAsync(HttpStatusCode.Unauthorized);
+
+        using var client = TestHost.GetClient(creds: new NetworkCredential("user", "password"));
+
+        using var response = await runner.GetResponseAsync(client: client);
+
+        await response.AssertStatusAsync(HttpStatusCode.MovedPermanently);
+        Assert.AreEqual("https://example.com/", response.GetHeader("Location"));
     }
 
 }

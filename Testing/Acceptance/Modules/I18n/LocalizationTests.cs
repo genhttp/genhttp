@@ -171,6 +171,40 @@ public sealed class LocalizationTests
 
     [TestMethod]
     [MultiEngineTest]
+    public async Task TestCulturesOfUserAreLoaded(ServerEngine engine)
+    {
+        var french = CultureInfo.CreateSpecificCulture("fr");
+
+        CultureInfo? stored = null;
+
+        var localization = Localization
+            .Create()
+            .FromRequest(_ => "en,de,fr")
+            .Supports(async culture =>
+            {
+                await Task.Yield();
+                return culture.Equals(french);
+            })
+            .Setter(async culture =>
+            {
+                await Task.Yield();
+                stored = culture;
+            })
+            .Setter(async (request, culture) =>
+            {
+                await Task.Yield();
+                request.Properties["culture"] = culture;
+            });
+
+        await TestLocalization(engine, localization, request =>
+        {
+            Assert.AreEqual(french, stored);
+            Assert.AreEqual(french, request.Properties["culture"]);
+        });
+    }
+
+    [TestMethod]
+    [MultiEngineTest]
     public async Task TestMultipleMixed(ServerEngine engine)
     {
         var localization = Localization

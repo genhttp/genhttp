@@ -67,6 +67,31 @@ public class IntegrationTests
     }
 
     [TestMethod]
+    public async Task TestDefaultsCanBeDisabled()
+    {
+        var port = TestHost.NextPort();
+
+        var options = (WebApplication app) =>
+        {
+            app.Map("/content", Content.From(Resource.FromString(new string('A', 4096)))
+                                       .Defaults(errorHandling: false, compression: false, clientCaching: false));
+        };
+
+        await using var app = await RunApplicationAsync(port, options);
+
+        using var client = new HttpClient();
+
+        client.DefaultRequestHeaders.Add("Accept-Encoding", "gzip");
+
+        using var response = await GetResponseAsync(client, "/content", port);
+
+        await response.AssertStatusAsync(HttpStatusCode.OK);
+
+        Assert.IsEmpty(response.Content.Headers.ContentEncoding);
+        Assert.IsFalse(response.Headers.Contains("ETag"));
+    }
+
+    [TestMethod]
     public async Task TestErrorHandling()
     {
         var port = TestHost.NextPort();

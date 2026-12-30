@@ -1,5 +1,6 @@
 using System.Text.Json.Nodes;
 
+using GenHTTP.Api.Content.Documentation;
 using GenHTTP.Modules.Mcp;
 
 namespace GenHTTP.Testing.Acceptance.Modules.Mcp;
@@ -52,6 +53,46 @@ public sealed class DefinitionTests
         var alert = output["properties"]!["alerts"]!["items"]!;
 
         Assert.AreEqual("""["kind"]""", alert["required"]!.ToJsonString());
+    }
+
+    [TestMethod]
+    public async Task TestToolThatMayFindNothing()
+    {
+        await using var host = await TestHost.RunAsync(Tools.Create().Add<LookupTools>());
+
+        var client = McpClient.Modern(host);
+
+        var tool = (await client.RequestAsync("tools/list")).Result["tools"]![0]!;
+
+        var output = tool["outputSchema"]!;
+
+        Assert.AreEqual("object", output["type"]!.GetValue<string>());
+        Assert.AreEqual("The coordinates of the place", output["properties"]!["latitude"]!["description"]!.GetValue<string>());
+
+        // all properties of the filter are optional
+        Assert.IsNull(tool["inputSchema"]!["properties"]!["filter"]!["required"]);
+
+        var found = await client.CallAsync("find_place", new JsonObject { ["filter"] = new JsonObject { ["name"] = "Bern" } });
+
+        Assert.AreEqual(46.9, found.Result["structuredContent"]!["latitude"]!.GetValue<double>());
+
+        var missing = await client.CallAsync("find_place", new JsonObject { ["filter"] = new JsonObject() });
+
+        Assert.IsFalse(missing.IsError);
+        Assert.IsNull(missing.Result["structuredContent"]);
+    }
+
+    public readonly record struct Place([property: System.ComponentModel.Description("The coordinates of the place")] double Latitude, double Longitude);
+
+    public sealed record PlaceFilter(string? Name, string? Country);
+
+    public sealed class LookupTools
+    {
+
+        [Tool]
+        [Summary("Finds a place by its name")]
+        public Place? FindPlace(PlaceFilter filter) => filter.Name == "Bern" ? new Place(46.9, 7.4) : null;
+
     }
 
     [TestMethod]

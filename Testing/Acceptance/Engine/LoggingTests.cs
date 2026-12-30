@@ -133,6 +133,28 @@ public sealed class LoggingTests
 
     [TestMethod]
     [MultiEngineTest]
+    public async Task TestFailedPreparationIsReported(ServerEngine engine)
+    {
+        var factory = new CapturingLoggerFactory();
+
+        await using var runner = new TestHost(new UnpreparableHandler(), serverEngine: engine);
+
+        runner.Host.Logging(factory);
+
+        if (engine == ServerEngine.Kestrel)
+        {
+            // refuses to start, the other engines log the error and serve what they can
+            await Assert.ThrowsExactlyAsync<InvalidOperationException>(async () => await runner.StartAsync());
+            return;
+        }
+
+        await runner.StartAsync();
+
+        Assert.IsTrue(factory.AllMessages.Any(m => m.Contains("Failed to prepare the handler chain")));
+    }
+
+    [TestMethod]
+    [MultiEngineTest]
     public async Task TestHeaderIsCapturedBeforeBodyIsReleased(ServerEngine engine)
     {
         var factory = new CapturingLoggerFactory();
@@ -164,6 +186,15 @@ public sealed class LoggingTests
 
         public ValueTask<IResponse?> HandleAsync(IRequest request) =>
             ValueTask.FromResult<IResponse?>(request.Respond().Status(ResponseStatus.Ok).Build());
+
+    }
+
+    private sealed class UnpreparableHandler : IHandler
+    {
+
+        public ValueTask PrepareAsync(IServer server) => throw new InvalidOperationException("Configuration is missing");
+
+        public ValueTask<IResponse?> HandleAsync(IRequest request) => new();
 
     }
 

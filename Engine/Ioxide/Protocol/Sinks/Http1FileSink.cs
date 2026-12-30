@@ -17,7 +17,7 @@ namespace GenHTTP.Engine.Ioxide.Protocol.Sinks;
 /// ReadFileAsync grows the write buffer to whatever it is asked for, so a file is read one piece at a time, sized by
 /// the engine to leave room in the buffer for the status line and headers ahead of the first.
 /// </remarks>
-internal sealed class Http1FileSink(PipeWriter writer, IoConnection connection, int piece) : IResponseSink, IIoxideFileSink
+internal sealed class Http1FileSink(PipeWriter writer, IoConnection connection, int piece) : IIoxideFileSink
 {
     // What ReadFileAsync returns once the connection has closed.
     private const int ConnectionGone = -32; // -EPIPE

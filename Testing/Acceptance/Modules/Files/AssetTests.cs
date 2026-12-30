@@ -29,6 +29,27 @@ public sealed class AssetTests
 
     [TestMethod]
     [MultiEngineTest]
+    public async Task TestDownloadOfFile(ServerEngine engine)
+    {
+        var file = new FileInfo(Path.Combine(Directory.CreateTempSubdirectory().FullName, "report.txt"));
+
+        await File.WriteAllTextAsync(file.FullName, "Report");
+
+        var app = Layout.Create()
+                        .Add("info", Asset.From(file))
+                        .Add("path", Asset.From(file.FullName));
+
+        await using var runner = await TestHost.RunAsync(app, engine: engine);
+
+        using var byInfo = await runner.GetResponseAsync("/info");
+        Assert.AreEqual("Report", await byInfo.GetContentAsync());
+
+        using var byPath = await runner.GetResponseAsync("/path");
+        Assert.AreEqual("Report", await byPath.GetContentAsync());
+    }
+
+    [TestMethod]
+    [MultiEngineTest]
     public async Task TestDownloadDoesNotAcceptRouting(ServerEngine engine)
     {
         var layout = Layout.Create()
