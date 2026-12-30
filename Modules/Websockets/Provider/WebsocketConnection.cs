@@ -25,8 +25,24 @@ public sealed class WebsocketConnection : IReactiveConnection, IImperativeConnec
     // Taken across each write and its flush, unless the settings turn write synchronization off.
     private readonly SemaphoreSlim? _writeLock;
 
-    // Set once the handler has ended: the sink is the engine's again, so every later write throws.
-    private bool _closed;
+    // Cancelled once the client is gone or the handler has ended. The sink is the engine's again then, so every
+    // later write throws.
+    private readonly CancellationTokenSource _ended = new();
+
+    private readonly Lock _endLock = new();
+
+    private volatile bool _aborted;
+
+    private readonly IServer _server;
+
+    private IDisposable? _keepAlive;
+
+    private bool _expectPong;
+
+    // When the pending read started, or zero if the client is not waited for
+    private long _waitingSince;
+
+    private long _lastWrite = Environment.TickCount64, _lastPing;
 
     private SequencePosition _consumed;
     private SequencePosition _examined;
@@ -52,6 +68,8 @@ public sealed class WebsocketConnection : IReactiveConnection, IImperativeConnec
 
     public ConnectionSettings Settings { get; }
 
+    public CancellationToken Aborted => _ended.Token;
+
     #endregion
 
     #region Initialization
@@ -60,6 +78,8 @@ public sealed class WebsocketConnection : IReactiveConnection, IImperativeConnec
     {
         Request = request;
         Settings = settings;
+
+        _server = request.Server;
 
         _writer = sink.Writer;
         _stream = sink.Stream;
@@ -79,9 +99,9 @@ public sealed class WebsocketConnection : IReactiveConnection, IImperativeConnec
 
         try
         {
-            ThrowIfClosed();
+            BeginWrite();
             Frame.Write(_writer, payload, opcode: (byte)opcode, fin);
-            if (flush) await _stream.FlushAsync(token);
+            if (flush) await _stream.FlushAsync(OrAborted(token));
         }
         finally
         {
@@ -95,9 +115,9 @@ public sealed class WebsocketConnection : IReactiveConnection, IImperativeConnec
 
         try
         {
-            ThrowIfClosed();
+            BeginWrite();
             Frame.WritePing(_writer);
-            if (flush) await _stream.FlushAsync(token);
+            if (flush) await _stream.FlushAsync(OrAborted(token));
         }
         finally
         {
@@ -111,9 +131,9 @@ public sealed class WebsocketConnection : IReactiveConnection, IImperativeConnec
 
         try
         {
-            ThrowIfClosed();
+            BeginWrite();
             Frame.WritePong(_writer, payload);
-            if (flush) await _stream.FlushAsync(token);
+            if (flush) await _stream.FlushAsync(OrAborted(token));
         }
         finally
         {
@@ -137,9 +157,15 @@ public sealed class WebsocketConnection : IReactiveConnection, IImperativeConnec
 
         try
         {
-            ThrowIfClosed();
+            if (_aborted) return;
+
+            BeginWrite();
             Frame.WriteClose(_writer, reason, statusCode);
-            if (flush) await _stream.FlushAsync(token);
+            if (flush) await _stream.FlushAsync(OrAborted(token));
+        }
+        catch (IOException) when (!_ended.IsCancellationRequested)
+        {
+            Abort();
         }
         finally
         {
@@ -153,8 +179,8 @@ public sealed class WebsocketConnection : IReactiveConnection, IImperativeConnec
 
         try
         {
-            ThrowIfClosed();
-            await _stream.FlushAsync(token);
+            BeginWrite();
+            await _stream.FlushAsync(OrAborted(token));
         }
         finally
         {
@@ -162,16 +188,26 @@ public sealed class WebsocketConnection : IReactiveConnection, IImperativeConnec
         }
     }
 
-    private void ThrowIfClosed()
+    private void BeginWrite()
     {
-        if (Volatile.Read(ref _closed))
+        if (_ended.IsCancellationRequested)
         {
             throw new ConnectionClosedException();
         }
+
+        Volatile.Write(ref _lastWrite, Environment.TickCount64);
     }
+
+    // Releases a write that is stuck as soon as the client turns out to be gone
+    private CancellationToken OrAborted(CancellationToken token) => token.CanBeCanceled ? token : _ended.Token;
 
     public async ValueTask<IWebsocketFrame> ReadFrameAsync(CancellationToken token = default)
     {
+        if (_aborted)
+        {
+            return new WebsocketFrame(this, FrameType.Close);
+        }
+
         Advance();
 
         if (Settings.HandleContinuationFramesManually)
@@ -350,7 +386,16 @@ public sealed class WebsocketConnection : IReactiveConnection, IImperativeConnec
 
         while (Request.Server.Running)
         {
+            Volatile.Write(ref _waitingSince, Environment.TickCount64);
+
             var result = await _pipeReader.ReadAsync(token);
+
+            Volatile.Write(ref _waitingSince, 0);
+
+            if (_aborted)
+            {
+                return new WebsocketFrame(this, FrameType.Close);
+            }
 
             _bufferStart = result.Buffer.Start;
 
@@ -464,6 +509,106 @@ public sealed class WebsocketConnection : IReactiveConnection, IImperativeConnec
 
     #endregion
 
+    #region Keep Alive
+
+    /// <summary>
+    /// Pings the client whenever the connection is idle and aborts the connection once the client is gone.
+    /// </summary>
+    /// <param name="expectPong">Whether a client that does not answer is considered to be gone, which requires that frames are read continuously</param>
+    internal void KeepAlive(bool expectPong)
+    {
+        if (!Settings.KeepAlive || _writeLock is null) return;
+
+        _expectPong = expectPong;
+
+        _keepAlive = _server.Heartbeat.Subscribe(BeatAsync);
+    }
+
+    private async ValueTask<bool> BeatAsync()
+    {
+        var waitingSince = _expectPong ? Volatile.Read(ref _waitingSince) : 0;
+
+        // Still the same read as when the last ping was sent, so there was no pong nor anything else. With no read
+        // pending, the handler is busy and the pong may just not have been read yet.
+        var unanswered = waitingSince != 0 && waitingSince < _lastPing;
+
+        if (unanswered || !_server.Running)
+        {
+            Abort();
+            return false;
+        }
+
+        var now = Environment.TickCount64;
+
+        var lastActivity = Volatile.Read(ref _lastWrite);
+
+        if (waitingSince != 0)
+        {
+            lastActivity = Math.Min(lastActivity, waitingSince);
+        }
+
+        if (now - lastActivity < _server.Heartbeat.Interval.TotalMilliseconds / 4)
+        {
+            return true;
+        }
+
+        if (!_writeLock!.Wait(0))
+        {
+            return true;
+        }
+
+        try
+        {
+            if (_ended.IsCancellationRequested) return false;
+
+            _lastPing = now;
+
+            Frame.WritePing(_writer);
+            await _stream.FlushAsync(_ended.Token);
+
+            return true;
+        }
+        catch
+        {
+            Abort();
+            return false;
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
+    }
+
+    /// <summary>
+    /// Releases pending reads and writes as the client is gone. From now on, only close frames are read.
+    /// </summary>
+    internal void Abort()
+    {
+        lock (_endLock)
+        {
+            if (_ended.IsCancellationRequested) return;
+
+            _aborted = true;
+
+            _ = _ended.CancelAsync();
+
+            _pipeReader.CancelPendingRead();
+        }
+    }
+
+    /// <summary>
+    /// Lets the engine know that there is nobody left to send anything to.
+    /// </summary>
+    internal void ThrowIfAborted()
+    {
+        if (_aborted)
+        {
+            throw new ConnectionClosedException();
+        }
+    }
+
+    #endregion
+
     #region Private Static Inline Helpers
 
     [Pure]
@@ -499,12 +644,18 @@ public sealed class WebsocketConnection : IReactiveConnection, IImperativeConnec
     // than reaching a sink the engine may already have given to another connection.
     public async ValueTask DisposeAsync()
     {
+        _keepAlive?.Dispose();
+
         if (_writeLock is not null)
         {
             await _writeLock.WaitAsync();
         }
 
-        Volatile.Write(ref _closed, true);
+        lock (_endLock)
+        {
+            _ = _ended.CancelAsync();
+        }
+
         _writeLock?.Release();
 
         await _pipeReader.CompleteAsync();

@@ -52,6 +52,15 @@ public interface IServer : IAsyncDisposable
     /// to configure a different factory or to disable logging entirely.
     /// </remarks>
     ILoggerFactory Logging { get; }
+
+    /// <summary>
+    /// Allows handlers to be notified regularly, for example to keep
+    /// long-lived connections alive.
+    /// </summary>
+    /// <remarks>
+    /// Shared by all servers within the process and idle without any subscriber.
+    /// </remarks>
+    IHeartbeat Heartbeat => Infrastructure.Heartbeat.Shared;
     
     /// <summary>
     /// The endpoints the server is listening on.

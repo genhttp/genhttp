@@ -18,6 +18,8 @@ public sealed class EventSourceHandlerBuilder : IHandlerBuilder<EventSourceHandl
 
     private Func<IEventConnection, ValueTask>? _generator;
 
+    private bool _keepAlive = true;
+
     #region Functionality
 
     public EventSourceHandlerBuilder Inspector(Func<IRequest, string?, ValueTask<bool>> inspector)
@@ -38,6 +40,22 @@ public sealed class EventSourceHandlerBuilder : IHandlerBuilder<EventSourceHandl
         return this;
     }
 
+    /// <summary>
+    /// By default, the server sends an empty comment on idle connections about every 45 seconds, so they
+    /// are not dropped by reverse proxies and clients that are gone are noticed. Use this option if you
+    /// would like to manage this yourself.
+    /// </summary>
+    /// <remarks>
+    /// Without a keep-alive, idle connections will be closed by reverse proxies and NAT gateways (typically
+    /// after 60 seconds) as well as by engines with a read timeout (such as Ioxide using HTTP/2, after 120 seconds).
+    /// <see cref="IEventConnection.Aborted" /> will not be cancelled before sending an event fails.
+    /// </remarks>
+    public EventSourceHandlerBuilder DisableKeepAlive()
+    {
+        _keepAlive = false;
+        return this;
+    }
+
     public EventSourceHandlerBuilder Add(IConcernBuilder concern)
     {
         _concerns.Add(concern);
@@ -48,7 +66,7 @@ public sealed class EventSourceHandlerBuilder : IHandlerBuilder<EventSourceHandl
     {
         var generator = _generator ?? throw new BuilderMissingPropertyException("Generator");
 
-        return Concerns.Chain(_concerns, new EventSourceHandler( _inspector, generator, _formatters.Build()));
+        return Concerns.Chain(_concerns, new EventSourceHandler(_inspector, generator, _formatters.Build()) { KeepAlive = _keepAlive });
     }
 
     #endregion

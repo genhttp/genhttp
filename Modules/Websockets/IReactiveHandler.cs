@@ -52,10 +52,10 @@ public interface IReactiveHandler
     ValueTask OnPong(IReactiveConnection connection, IWebsocketFrame message) =>  ValueTask.CompletedTask;
 
     /// <summary>
-    /// Invoked when the client requests to close the connection.
+    /// Invoked when the client requests to close the connection or is gone.
     /// </summary>
     /// <param name="connection">The connection to the client</param>
-    /// <param name="message">The frame sent by the client</param>
+    /// <param name="message">The frame sent by the client (empty, if it is gone)</param>
     /// <remarks>
     /// The default answers with a close frame, written from the message pump - see
     /// <see cref="OnPing"/> on serializing writes made from other threads.

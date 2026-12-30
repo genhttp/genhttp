@@ -57,14 +57,7 @@ public sealed class ClientContext : IClientContext
     }
 
     // Kestrel drops writes to an aborted response silently; see AbortAwarePipeWriter.
-    private PipeWriter CreateBodyWriter()
-    {
-        var writer = PipeWriter.Create(Stream, WriterOptions);
-
-        var aborted = Features.Get<IHttpRequestLifetimeFeature>()?.RequestAborted ?? CancellationToken.None;
-
-        return aborted.CanBeCanceled ? new AbortAwarePipeWriter(writer, aborted) : writer;
-    }
+    private PipeWriter CreateBodyWriter() => AbortAwarePipeWriter.Wrap(PipeWriter.Create(Stream, WriterOptions), Features);
 
     public void Reset()
     {

@@ -55,8 +55,8 @@ public sealed partial class Server
             RecvQueuePauseAt = _engineOptions.Tcp.RecvQueuePauseAt,
             RecvQueueResumeAt = _engineOptions.Tcp.RecvQueueResumeAt,
 
-            // Set explicitly, because ioxide defaults both to 60s and this listener carries
-            // upgraded connections too - inheriting that would start closing idle websockets.
+            // Set explicitly, because ioxide defaults both to 60s, which is too close to the
+            // keep-alive interval of idle websockets.
             ReadTimeoutMs = _engineOptions.Tcp.ReadTimeoutMs,
             SendTimeoutMs = _engineOptions.Tcp.SendTimeoutMs,
 

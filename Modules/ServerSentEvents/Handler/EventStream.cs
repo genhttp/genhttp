@@ -26,6 +26,11 @@ public sealed class EventStream : IResponseContent
 
     private FormatterRegistry Formatters { get; }
 
+    /// <summary>
+    /// Whether the connection is kept alive by sending empty comments if idle.
+    /// </summary>
+    public bool KeepAlive { get; init; } = true;
+
     #endregion
 
     #region Initialization
@@ -44,11 +49,20 @@ public sealed class EventStream : IResponseContent
 
     public async ValueTask WriteAsync(Stream target, uint bufferSize)
     {
-        var connection = new EventConnection(Request, LastEventId, target, Formatters);
+        await using var connection = new EventConnection(Request, LastEventId, target, Formatters);
+
+        if (KeepAlive)
+        {
+            connection.KeepAlive();
+        }
 
         try
         {
             await Generator(connection);
+        }
+        catch (OperationCanceledException) when (connection.Aborted.IsCancellationRequested)
+        {
+            // the client is gone, and the generator noticed
         }
         catch (Exception e)
         {

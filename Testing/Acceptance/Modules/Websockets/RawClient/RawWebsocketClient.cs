@@ -395,6 +395,11 @@ public sealed class RawWebSocketClient : IAsyncDisposable
     /// </summary>
     public void ShutdownWrite() => _socket.Shutdown(SocketShutdown.Send);
 
+    /// <summary>
+    /// Drops the connection without closing it properly (sends RST).
+    /// </summary>
+    public void Reset() => _socket.Close(0);
+
     public ValueTask DisposeAsync()
     {
         try

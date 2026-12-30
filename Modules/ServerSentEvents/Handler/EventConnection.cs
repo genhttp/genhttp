@@ -3,13 +3,14 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
+using GenHTTP.Api.Infrastructure;
 using GenHTTP.Api.Protocol;
 
 using GenHTTP.Modules.Conversion.Formatters;
 
 namespace GenHTTP.Modules.ServerSentEvents.Handler;
 
-public sealed class EventConnection : IEventConnection
+public sealed class EventConnection : IEventConnection, IAsyncDisposable
 {
     private const string NL = "\n";
 
@@ -24,6 +25,17 @@ public sealed class EventConnection : IEventConnection
         WriteIndented = false
     };
 
+    // Taken across each message, so the keep-alive cannot get in between
+    private readonly SemaphoreSlim _writeLock = new(1, 1);
+
+    private readonly CancellationTokenSource _ended = new();
+
+    private readonly IServer _server;
+
+    private IDisposable? _keepAlive;
+
+    private long _lastWrite = Environment.TickCount64;
+
     #region Get-/Setters
 
     public IRequest Request { get; }
@@ -31,6 +43,8 @@ public sealed class EventConnection : IEventConnection
     public string? LastEventId { get; }
 
     public bool Connected { get; private set; }
+
+    public CancellationToken Aborted => _ended.Token;
 
     private FormatterRegistry Formatters { get; }
 
@@ -48,6 +62,8 @@ public sealed class EventConnection : IEventConnection
 
         Formatters = formatters;
 
+        _server = request.Server;
+
         Connected = true;
     }
 
@@ -57,19 +73,13 @@ public sealed class EventConnection : IEventConnection
 
     public ValueTask<bool> CommentAsync(string comment) => SendAsync($": {comment}{NL}{NL}");
 
-    public async ValueTask<bool> DataAsync(string data, string? eventType = null, string? eventId = null)
+    public ValueTask<bool> DataAsync(string data, string? eventType = null, string? eventId = null)
     {
-        if (eventType != null)
-        {
-            await SendAsync($"event: {eventType}{NL}");
-        }
+        var typeLine = (eventType != null) ? $"event: {eventType}{NL}" : null;
 
-        if (eventId != null)
-        {
-            await SendAsync($"id: {eventId}{NL}");
-        }
+        var idLine = (eventId != null) ? $"id: {eventId}{NL}" : null;
 
-        return await SendAsync($"data: {data}{NL}{NL}");
+        return SendAsync($"{typeLine}{idLine}data: {data}{NL}{NL}");
     }
 
     public async ValueTask<bool> DataAsync<T>(T data, string? eventType = null, string? eventId = null)
@@ -106,6 +116,20 @@ public sealed class EventConnection : IEventConnection
 
     private async ValueTask<bool> SendAsync(string message)
     {
+        await _writeLock.WaitAsync();
+
+        try
+        {
+            return await WriteAsync(message);
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
+    }
+
+    private async ValueTask<bool> WriteAsync(string message)
+    {
         if (!Connected) return false;
 
         var length = Encoding.GetByteCount(message);
@@ -120,17 +144,85 @@ public sealed class EventConnection : IEventConnection
 
             await Target.FlushAsync();
 
+            Volatile.Write(ref _lastWrite, Environment.TickCount64);
+
             return true;
         }
         catch (IOException)
         {
-            Connected = false;
+            Disconnect();
             return false;
         }
         finally
         {
             Pool.Return(buffer);
         }
+    }
+
+    private void Disconnect()
+    {
+        Connected = false;
+
+        _ = _ended.CancelAsync();
+    }
+
+    #endregion
+
+    #region Keep Alive
+
+    /// <summary>
+    /// Sends an empty comment whenever the connection is idle.
+    /// </summary>
+    internal void KeepAlive() => _keepAlive = _server.Heartbeat.Subscribe(BeatAsync);
+
+    private async ValueTask<bool> BeatAsync()
+    {
+        if (!_server.Running)
+        {
+            Disconnect();
+        }
+
+        if (!Connected) return false;
+
+        if (Environment.TickCount64 - Volatile.Read(ref _lastWrite) < _server.Heartbeat.Interval.TotalMilliseconds / 4)
+        {
+            return true;
+        }
+
+        if (!_writeLock.Wait(0))
+        {
+            return true;
+        }
+
+        try
+        {
+            return await WriteAsync($":{NL}{NL}");
+        }
+        catch
+        {
+            Disconnect();
+            return false;
+        }
+        finally
+        {
+            _writeLock.Release();
+        }
+    }
+
+    #endregion
+
+    #region IDisposable Support
+
+    // The generator has ended, so nothing may reach the target from here on
+    public async ValueTask DisposeAsync()
+    {
+        _keepAlive?.Dispose();
+
+        await _writeLock.WaitAsync();
+
+        Disconnect();
+
+        _writeLock.Release();
     }
 
     #endregion

@@ -12,7 +12,7 @@ public interface IImperativeConnection : ISocketConnection
     /// underlying connection. Blocks until a frame is received.
     /// </summary>
     /// <param name="token">A token which can be used to cancel the operation</param>
-    /// <returns>The next websocket frame to be handled</returns>
+    /// <returns>The next websocket frame to be handled, or an empty close frame if the client is gone</returns>
     ValueTask<IWebsocketFrame> ReadFrameAsync(CancellationToken token = default);
 
     /// <summary>

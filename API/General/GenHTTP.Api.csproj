@@ -20,4 +20,8 @@
 
     </ItemGroup>
 
+    <ItemGroup>
+        <InternalsVisibleTo Include="GenHTTP.Testing.Acceptance" />
+    </ItemGroup>
+
 </Project>

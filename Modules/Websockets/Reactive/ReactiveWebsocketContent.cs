@@ -22,11 +22,23 @@ public sealed class ReactiveWebsocketContent(IReactiveHandler handler, IRequest 
 
         await using var connection = new WebsocketConnection(request, sink, settings);
 
+        connection.KeepAlive(expectPong: true);
+
         await handler.OnConnected(connection);
 
         while (request.Server.Running)
         {
-            var frame = await connection.ReadFrameAsync(); // Ensures a frame is read
+            IWebsocketFrame frame;
+
+            try
+            {
+                frame = await connection.ReadFrameAsync(); // Ensures a frame is read
+            }
+            catch (IOException)
+            {
+                connection.Abort();
+                continue;
+            }
 
             if (frame.IsError(out var error))
             {
@@ -64,6 +76,8 @@ public sealed class ReactiveWebsocketContent(IReactiveHandler handler, IRequest 
                     continue;
             }
         }
+
+        connection.ThrowIfAborted();
     }
 
 }

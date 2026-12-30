@@ -54,11 +54,27 @@ public sealed class FunctionalWebsocketBuilder : IHandlerBuilder<FunctionalWebso
     /// <summary>
     /// Stops the connection from serializing its writes, which it does by default. Writes from
     /// several threads then need to be serialized by the caller, including the pong and close
-    /// frames the default <see cref="OnPing"/> and <see cref="OnClose"/> handlers send.
+    /// frames the default <see cref="OnPing"/> and <see cref="OnClose"/> handlers send. Also
+    /// disables the automated keep-alive (see <see cref="DisableKeepAlive"/>).
     /// </summary>
     public FunctionalWebsocketBuilder DisableWriteSynchronization()
     {
         _builder.DisableWriteSynchronization();
+        return this;
+    }
+
+    /// <summary>
+    /// Stops the server from pinging idle connections and from closing the ones with a client
+    /// that is gone, which it does by default.
+    /// </summary>
+    /// <remarks>
+    /// Without a keep-alive, idle connections will be closed by reverse proxies and NAT gateways (typically
+    /// after 60 seconds) as well as by engines with a read timeout (such as Ioxide, after 120 seconds). Clients
+    /// that vanish without closing the connection will not be detected.
+    /// </remarks>
+    public FunctionalWebsocketBuilder DisableKeepAlive()
+    {
+        _builder.DisableKeepAlive();
         return this;
     }
 
@@ -141,10 +157,10 @@ public sealed class FunctionalWebsocketBuilder : IHandlerBuilder<FunctionalWebso
     }
 
     /// <summary>
-    /// Invoked when the client requests to close the connection.
+    /// Invoked when the client requests to close the connection or is gone.
     /// </summary>
     /// <param name="connection">The connection to the client</param>
-    /// <param name="message">The frame sent by the client</param>
+    /// <param name="message">The frame sent by the client (empty, if it is gone)</param>
     /// <remarks>
     /// The default answers with a close frame, written from the message pump - see
     /// <see cref="OnPing"/> on serializing writes made from other threads.

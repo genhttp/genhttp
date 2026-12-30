@@ -21,7 +21,11 @@ public sealed class ImperativeWebsocketContent(IImperativeHandler handler, IRequ
 
         await using var connection = new WebsocketConnection(request, sink, settings);
 
+        connection.KeepAlive(expectPong: false);
+
         await handler.HandleAsync(connection);
+
+        connection.ThrowIfAborted();
     }
 
 }
