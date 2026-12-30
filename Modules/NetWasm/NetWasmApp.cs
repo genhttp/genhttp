@@ -21,8 +21,7 @@ public static class NetWasmApp
     /// </remarks>
     /// <example>
     /// <code>
-    /// var functions = new ServerFunctionHost()
-    ///     .Add&lt;IChatApi, ChatService&gt;(o =&gt; o.AllowAnonymous());
+    /// var functions = new ServerFunctionHost().Add&lt;IChatApi, ChatService&gt;(o =&gt; o.AllowAnonymous());
     ///
     /// var app = NetWasmApp.Create()
     ///                     .Functions(functions);

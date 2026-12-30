@@ -9,9 +9,8 @@ using NetWasm.UI.ServerFunctions;
 
 var chat = new ChatService();
 
-var functions = new ServerFunctionHost()
-    .Add<IWeatherApi, WeatherService>(o => o.AllowAnonymous())
-    .Add<IChatApi, ChatService>(() => chat, o => o.AllowAnonymous());
+var functions = new ServerFunctionHost().Add<IWeatherApi, WeatherService>(o => o.AllowAnonymous())
+                                        .Add<IChatApi, ChatService>(() => chat, o => o.AllowAnonymous());
 
 var app = NetWasmApp.Create()
                     .Functions(functions);
