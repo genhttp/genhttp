@@ -117,7 +117,7 @@ public sealed record TcpTransportOptions
 
     /// <summary>
     /// Close a connection that has waited this long on its client: a read parked, nothing
-    /// buffered and nothing being sent. 0 (the default) disables it.
+    /// buffered and nothing being sent. Two minutes by default, 0 disables it.
     /// </summary>
     /// <remarks>
     /// The clock only runs while the server waits on the client. Bytes in either direction
@@ -127,15 +127,11 @@ public sealed record TcpTransportOptions
     /// read parked while handlers work, so a response slower than this, to a client that sends
     /// nothing in the meantime, is cut.
     ///
-    /// Off by default because this listener also carries upgraded connections, and an idle
-    /// websocket is a healthy one. ioxide's own default is 60s, which is right for HTTP keep-alive
-    /// and wrong for a websocket whose ping interval is longer than that - the transport cannot
-    /// tell the two apart, so the framework does not guess on your behalf.
-    ///
-    /// Turn it on if you serve no upgrades, or set it comfortably above your websocket ping
-    /// interval - a ping from either side restarts the clock.
+    /// Idle websockets and event sources survive it, because the server keeps them alive by sending
+    /// something at least once a minute, which restarts the clock. If you disable their keep-alive or lower
+    /// this value below a minute, send something more often than this yourself.
     /// </remarks>
-    public int ReadTimeoutMs { get; init; }
+    public int ReadTimeoutMs { get; init; } = 120_000;
 
     /// <summary>
     /// Close a connection whose send has been in flight for this long. 0 (the default) disables it.

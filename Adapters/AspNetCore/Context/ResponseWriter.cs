@@ -1,5 +1,6 @@
 using System.Text;
 
+using GenHTTP.Api.Infrastructure;
 using GenHTTP.Api.Protocol;
 
 using Microsoft.AspNetCore.Http;
@@ -51,6 +52,10 @@ public sealed class ResponseWriter(ClientContext context)
             // Writes above only fill our buffering PipeWriter (see ClientContext.Writer) -
             // nothing else pushes those bytes to Kestrel's response body feature.
             await context.Writer.FlushAsync();
+        }
+        catch (ConnectionClosedException)
+        {
+            context.Features.Get<IHttpRequestLifetimeFeature>()?.Abort();
         }
         catch (Exception e)
         {

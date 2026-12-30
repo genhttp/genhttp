@@ -184,7 +184,7 @@ public sealed class Request : IRequest
     internal void SetUpgraded(Stream stream)
     {
         _upgradedStream = stream;
-        _upgradedWriter = PipeWriter.Create(stream);
+        _upgradedWriter = AbortAwarePipeWriter.Wrap(PipeWriter.Create(stream), Features);
         _upgradedReader = PipeReader.Create(stream);
     }
 

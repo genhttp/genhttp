@@ -115,6 +115,19 @@ Modules ──► API ◄── Engine
 
 ## Code Conventions
 
+**Be pragmatic and minimalistic.** The best change is the smallest one that solves the problem properly.
+
+- Solve the case at hand. No options, abstractions, extension points or fallbacks nobody asked for.
+- Prefer one simple mechanism over several clever ones. If it takes a paragraph to explain, look for a
+  simpler design first.
+- Build on what the BCL and the code base already offer, and put shared behavior in the one place every
+  engine or module gets it from, instead of repeating it.
+- Handle the failures that really happen (clients vanish, sockets reset), not the ones that cannot.
+- Small classes, short methods, early returns. Remove code that is no longer needed.
+- Minimalistic is not incomplete: correctness, security, tests and public API docs are never cut.
+
+Beyond that:
+
 - File-scoped namespaces matching the folder (`GenHTTP.Modules.Compression.Providers`).
 - `sealed` by default, for public and internal types. Keep implementation types `internal` unless users
   need them.

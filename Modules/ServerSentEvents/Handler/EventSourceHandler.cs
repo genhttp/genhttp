@@ -17,6 +17,11 @@ public sealed class EventSourceHandler : IHandler
 
     private FormatterRegistry Formatters { get; }
 
+    /// <summary>
+    /// Whether idle connections are kept alive by sending empty comments.
+    /// </summary>
+    public bool KeepAlive { get; init; } = true;
+
     #endregion
 
     #region Initialization
@@ -50,7 +55,7 @@ public sealed class EventSourceHandler : IHandler
                           .Build();
         }
 
-        var content = new EventStream(request, lastId, Generator, Formatters);
+        var content = new EventStream(request, lastId, Generator, Formatters) { KeepAlive = KeepAlive };
 
         return request.Respond()
                       .Status(ResponseStatus.Ok)

@@ -36,6 +36,8 @@ internal sealed class ThreadedServer : IServer
 
     public ILoggerFactory Logging => Configuration.Logging;
 
+    public IHeartbeat Heartbeat => Shared.Infrastructure.Heartbeat.Shared;
+
     public IEndPointCollection EndPoints => _endPoints;
 
     internal ServerConfiguration Configuration { get; }

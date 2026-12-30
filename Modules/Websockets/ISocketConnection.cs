@@ -33,6 +33,15 @@ public interface ISocketConnection
     ConnectionSettings Settings { get; }
 
     /// <summary>
+    /// Cancelled as soon as the connection has ended, either because the client is gone
+    /// or because the handler has completed.
+    /// </summary>
+    /// <remarks>
+    /// Allows background tasks (such as broadcasters) to stop promptly.
+    /// </remarks>
+    CancellationToken Aborted => CancellationToken.None;
+
+    /// <summary>
     /// Creates a web socket frame from the given payload and options
     /// and sends it to the client.
     /// </summary>
@@ -68,7 +77,7 @@ public interface ISocketConnection
 
     /// <summary>
     /// Closes the web socket connection. After this method has been called,
-    /// the connection can no longer be used to send frames.
+    /// the connection can no longer be used to send frames. Does nothing if the client is already gone.
     /// </summary>
     /// <param name="reason">The reason why the connection should be closed</param>
     /// <param name="statusCode">The status code to be sent to the client</param>

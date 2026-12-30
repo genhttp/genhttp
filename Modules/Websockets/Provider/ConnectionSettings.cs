@@ -26,4 +26,12 @@ public record ConnectionSettings(
 
     int MaxFrameSize = 16 * 1024
 
-);
+)
+{
+
+    /// <summary>
+    /// Whether idle connections are kept alive by sending pings. Has no effect if <see cref="SynchronizeWrites"/> is disabled.
+    /// </summary>
+    public bool KeepAlive { get; init; } = true;
+
+}

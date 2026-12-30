@@ -1,5 +1,7 @@
 using System.IO.Pipelines;
 
+using Microsoft.AspNetCore.Http.Features;
+
 namespace GenHTTP.Adapters.AspNetCore.Context;
 
 /// <summary>
@@ -13,6 +15,13 @@ namespace GenHTTP.Adapters.AspNetCore.Context;
 /// </remarks>
 internal sealed class AbortAwarePipeWriter(PipeWriter inner, CancellationToken aborted) : PipeWriter
 {
+
+    public static PipeWriter Wrap(PipeWriter writer, IFeatureCollection features)
+    {
+        var aborted = features.Get<IHttpRequestLifetimeFeature>()?.RequestAborted ?? CancellationToken.None;
+
+        return aborted.CanBeCanceled ? new AbortAwarePipeWriter(writer, aborted) : writer;
+    }
 
     public override bool CanGetUnflushedBytes => inner.CanGetUnflushedBytes;
 

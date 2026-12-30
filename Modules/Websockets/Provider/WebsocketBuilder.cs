@@ -11,7 +11,7 @@ public abstract class WebsocketBuilder<T> : IHandlerBuilder<T> where T : Websock
 {
     protected readonly List<IConcernBuilder> _concerns = [];
 
-    protected bool _handleContinuationFramesManually, _allocateFrameData = true, _synchronizeWrites = true;
+    protected bool _handleContinuationFramesManually, _allocateFrameData = true, _synchronizeWrites = true, _keepAlive = true;
 
     protected int _maxRxBufferSize = BufferSize.Read;
 
@@ -89,10 +89,30 @@ public abstract class WebsocketBuilder<T> : IHandlerBuilder<T> where T : Websock
     /// The synchronization covers one call at a time. A message split into several frames
     /// (<c>fin: false</c>) still needs the caller's lock across all of them, so another message
     /// cannot get in between.
+    ///
+    /// This also disables the automated keep-alive (see <see cref="DisableKeepAlive"/>), as its pings
+    /// could not be serialized with your writes.
     /// </remarks>
     public T DisableWriteSynchronization()
     {
         _synchronizeWrites = false;
+        return (T)this;
+    }
+
+    /// <summary>
+    /// By default, the server pings idle connections about every 45 seconds, so they are not dropped by
+    /// reverse proxies, and closes the ones with a client that is gone or does not
+    /// accept a message within about four minutes. Use this option if you
+    /// would like to manage this yourself.
+    /// </summary>
+    /// <remarks>
+    /// Without a keep-alive, idle connections will be closed by reverse proxies and NAT gateways (typically
+    /// after 60 seconds) as well as by engines with a read timeout (such as Ioxide, after 120 seconds). Clients
+    /// that vanish without closing the connection or that stop reading will not be detected.
+    /// </remarks>
+    public T DisableKeepAlive()
+    {
+        _keepAlive = false;
         return (T)this;
     }
 
@@ -118,7 +138,7 @@ public abstract class WebsocketBuilder<T> : IHandlerBuilder<T> where T : Websock
         return (T)this;
     }
 
-    protected ConnectionSettings BuildSettings() => new(_formatters, _serializationFormat, _handleContinuationFramesManually, _allocateFrameData, _synchronizeWrites, _maxRxBufferSize);
+    protected ConnectionSettings BuildSettings() => new(_formatters, _serializationFormat, _handleContinuationFramesManually, _allocateFrameData, _synchronizeWrites, _maxRxBufferSize) { KeepAlive = _keepAlive };
 
     public abstract IHandler Build();
 
