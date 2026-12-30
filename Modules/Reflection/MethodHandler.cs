@@ -45,6 +45,8 @@ public sealed class MethodHandler : IHandler
 
     private readonly OperationArgument?[] _parameterArguments;
 
+    private readonly Func<object?, ValueTask<object?>> _unwrap;
+
     #region Get-/Setters
 
     public Operation Operation { get; }
@@ -83,6 +85,18 @@ public sealed class MethodHandler : IHandler
         _interceptor = InterceptAsync;
 
         _parameterArguments = GetParameterArguments(operation);
+
+        _unwrap = GetUnwrapping(operation.Method.ReturnType);
+    }
+
+    private static Func<object?, ValueTask<object?>> GetUnwrapping(Type returnType)
+    {
+        if (RuntimeFeature.IsDynamicCodeSupported && returnType.IsAsync())
+        {
+            return ResultUnwrapping.For(returnType);
+        }
+
+        return UnwrapAsync;
     }
 
     private static OperationArgument?[] GetParameterArguments(Operation operation)
@@ -188,7 +202,7 @@ public sealed class MethodHandler : IHandler
 
         var result = await InvokeAsync(request, arguments.Values.ToArray());
 
-        return await ResponseProvider.GetResponseAsync(request, Operation, await UnwrapAsync(result), accepted);
+        return await ResponseProvider.GetResponseAsync(request, Operation, (result != null) ? await _unwrap(result) : null, accepted);
     }
 
     private async ValueTask<IReadOnlyDictionary<ByteString, object?>> GetArguments(IRequest request, RoutingMatch match)

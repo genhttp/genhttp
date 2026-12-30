@@ -8,8 +8,11 @@ public sealed class YamlFormat : ISerializationFormat
 {
     private const int MaximumDepth = 32;
 
-    private static readonly IDeserializer Deserializer = new DeserializerBuilder().WithCaseInsensitivePropertyMatching()
-                                                                                  .Build();
+    // YamlDotNet caches the types it handles, so sharing instances between formats would
+    // prevent those types from being unloaded along with their AssemblyLoadContext
+    private readonly Lazy<ISerializer> _serializer = new(YamlContent.CreateSerializer);
+
+    private readonly Lazy<IDeserializer> _deserializer = new(() => new DeserializerBuilder().WithCaseInsensitivePropertyMatching().Build());
 
     #region Functionality
 
@@ -19,13 +22,13 @@ public sealed class YamlFormat : ISerializationFormat
 
         var parser = BufferedParser.Read(new Parser(reader), MaximumDepth);
 
-        return new(Deserializer.Deserialize(parser, type));
+        return new(_deserializer.Value.Deserialize(parser, type));
     }
 
     public ValueTask<IResponseBuilder> SerializeAsync(IRequest request, object response)
     {
         var result = request.Respond()
-                            .Content(YamlContent.Rent(response));
+                            .Content(YamlContent.Rent(response, _serializer.Value));
 
         return new ValueTask<IResponseBuilder>(result);
     }
@@ -34,7 +37,7 @@ public sealed class YamlFormat : ISerializationFormat
     {
         return ByteStreamSerialization.SerializeAsync(b =>
         {
-            var content = new YamlContent(data);
+            var content = new YamlContent(data, _serializer.Value);
 
             return content.WriteAsync(b, 8192);
         });

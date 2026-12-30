@@ -15,6 +15,9 @@ public class TestResource
     [ResourceMethod("task")]
     public Task AsyncTask() => Task.CompletedTask;
 
+    [ResourceMethod("suspended-task")]
+    public async Task AsyncSuspendedTask() => await Task.Yield();
+
     [ResourceMethod("value-task")]
     public ValueTask AsyncValueTask() => ValueTask.CompletedTask;
 
@@ -49,6 +52,17 @@ public class ResultTypeTests
         await using var runner = await GetRunnerAsync(engine, mode);
 
         using var response = await runner.GetResponseAsync("/t/task");
+
+        await response.AssertStatusAsync(HttpStatusCode.NoContent);
+    }
+
+    [TestMethod]
+    [MultiEngineFrameworkTest]
+    public async Task ControllerMayReturnSuspendedTask(ServerEngine engine, ExecutionMode mode)
+    {
+        await using var runner = await GetRunnerAsync(engine, mode);
+
+        using var response = await runner.GetResponseAsync("/t/suspended-task");
 
         await response.AssertStatusAsync(HttpStatusCode.NoContent);
     }

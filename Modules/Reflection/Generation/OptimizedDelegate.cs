@@ -35,7 +35,7 @@ internal static class OptimizedDelegate
         {
             code = CodeProvider.Generate(operation);
 
-            return DelegateProvider.Compile<T>(code);
+            return DelegateProvider.Compile<T>(code, operation);
         }
         catch (Exception e)
         {

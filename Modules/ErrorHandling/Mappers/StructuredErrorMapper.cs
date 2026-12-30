@@ -13,6 +13,7 @@ namespace GenHTTP.Modules.ErrorHandling.Mappers;
 
 public sealed class StructuredErrorMapper : IErrorMapper<Exception>
 {
+    private static readonly JsonFormat FallbackFormat = new();
 
     #region Initialization
 
@@ -95,7 +96,7 @@ public sealed class StructuredErrorMapper : IErrorMapper<Exception>
 
     private async ValueTask<IResponseBuilder> RenderAsync(IRequest request, ErrorModel model, ByteString? acceptedFormat)
     {
-        var format = Registry.GetSerialization(request, acceptedFormat) ?? new JsonFormat();
+        var format = Registry.GetSerialization(request, acceptedFormat) ?? FallbackFormat;
 
         var response = await format.SerializeAsync(request, model);
 

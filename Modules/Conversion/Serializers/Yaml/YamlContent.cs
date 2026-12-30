@@ -9,7 +9,7 @@ namespace GenHTTP.Modules.Conversion.Serializers.Yaml;
 
 public sealed class YamlContent : PooledContent<YamlContent>, IResponseContent
 {
-    private static readonly ISerializer Serializer = new SerializerBuilder().WithNamingConvention(CamelCaseNamingConvention.Instance).Build();
+    private static readonly ISerializer DefaultSerializer = CreateSerializer();
 
     private static readonly Encoding TextEncoding = System.Text.Encoding.UTF8;
 
@@ -25,23 +25,31 @@ public sealed class YamlContent : PooledContent<YamlContent>, IResponseContent
 
     public object Data { get; private set; }
 
+    private ISerializer Serializer { get; set; }
+
     #endregion
 
     #region Initialization
 
-    public YamlContent(object data)
+    public YamlContent(object data) : this(data, DefaultSerializer) { }
+
+    internal YamlContent(object data, ISerializer serializer)
     {
         Data = data;
+        Serializer = serializer;
     }
 
-    internal static YamlContent Rent(object data)
+    internal static YamlContent Rent(object data, ISerializer serializer)
     {
         var content = FromPool(static () => new YamlContent(NoData));
 
         content.Data = data;
+        content.Serializer = serializer;
 
         return content;
     }
+
+    internal static ISerializer CreateSerializer() => new SerializerBuilder().WithNamingConvention(CamelCaseNamingConvention.Instance).Build();
 
     #endregion
 
@@ -58,7 +66,11 @@ public sealed class YamlContent : PooledContent<YamlContent>, IResponseContent
         return default;
     }
 
-    protected override void Reset() => Data = NoData;
+    protected override void Reset()
+    {
+        Data = NoData;
+        Serializer = DefaultSerializer;
+    }
 
     #endregion
 
