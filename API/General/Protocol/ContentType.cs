@@ -21,6 +21,9 @@ public readonly partial struct ContentType
     [Obsolete("Please use 'TextJavaScript' instead")]
     public static readonly ContentType ApplicationJavaScript = new("application/javascript");
 
+    /// <summary>A WebAssembly module.</summary>
+    public static readonly ContentType ApplicationWasm = new("application/wasm");
+
     /// <summary>A JSON file.</summary>
     public static readonly ContentType ApplicationJson = new("application/json");
 

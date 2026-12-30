@@ -11,6 +11,8 @@ public sealed class SinglePageBuilder : IHandlerBuilder<SinglePageBuilder>
 {
     private readonly List<IConcernBuilder> _concerns = [];
 
+    private readonly List<ICompressionAlgorithm> _algorithms = [];
+
     private bool _serverSideRouting;
 
     private bool _ignoreFiles = true;
@@ -79,18 +81,45 @@ public sealed class SinglePageBuilder : IHandlerBuilder<SinglePageBuilder>
         return this;
     }
 
+    /// <summary>
+    /// Serves pre-compressed files that are placed next to the requested files by your
+    /// frontend build. If you pass the brotli algorithm to this method, a request
+    /// for "app.wasm" will be answered with "app.wasm.br", if this file exists and
+    /// the client supports it.
+    /// </summary>
+    /// <param name="algorithms">The supported algorithms for pre-compression</param>
+    /// <remarks>
+    /// Applies to the files of the application, but not to the index served
+    /// for the root and for unknown routes.
+    /// </remarks>
+    /// <example>
+    /// <code>
+    /// var app = SinglePageApplication.From("./dist")
+    ///                                .AllowPrecompressed(new BrotliAlgorithm(), new GzipAlgorithm());
+    /// </code>
+    /// </example>
+    public SinglePageBuilder AllowPrecompressed(params ICompressionAlgorithm[] algorithms)
+    {
+        _algorithms.AddRange(algorithms);
+        return this;
+    }
+
     public IHandler Build()
     {
         if (_directory != null)
         {
             var directoryTree = ResourceTree.FromDirectory(_directory).Build();
 
-            return Concerns.Chain(_concerns, new SinglePageProvider(directoryTree, Assets.From(_directory).Build(), _serverSideRouting, _ignoreFiles));
+            var files = Assets.From(_directory).AllowPrecompressed([.._algorithms]).Build();
+
+            return Concerns.Chain(_concerns, new SinglePageProvider(directoryTree, files, _serverSideRouting, _ignoreFiles));
         }
 
         var tree = _tree ?? throw new BuilderMissingPropertyException("tree");
 
-        return Concerns.Chain(_concerns,  new SinglePageProvider(tree, Assets.From(tree).Build(), _serverSideRouting, _ignoreFiles));
+        var resources = Assets.From(tree).AllowPrecompressed([.._algorithms]).Build();
+
+        return Concerns.Chain(_concerns, new SinglePageProvider(tree, resources, _serverSideRouting, _ignoreFiles));
     }
 
     #endregion

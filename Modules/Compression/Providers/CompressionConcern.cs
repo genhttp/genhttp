@@ -16,6 +16,7 @@ public sealed class CompressionConcern : IConcern
     [
         ContentType.ApplicationJavaScript,
         ContentType.ApplicationJson,
+        ContentType.ApplicationWasm,
         ContentType.AudioWav,
         ContentType.TextCss,
         ContentType.TextCsv,
