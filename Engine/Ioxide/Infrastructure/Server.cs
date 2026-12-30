@@ -51,6 +51,8 @@ public sealed partial class Server : IServer
 
     public ILoggerFactory Logging => _serverConfiguration.Logging;
 
+    public IHeartbeat Heartbeat => Shared.Infrastructure.Heartbeat.Shared;
+
     public IEndPointCollection EndPoints { get; }
 
     public IHandler Handler { get; }

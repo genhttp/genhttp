@@ -1,9 +1,11 @@
-namespace GenHTTP.Api.Infrastructure;
+using GenHTTP.Api.Infrastructure;
+
+namespace GenHTTP.Engine.Shared.Infrastructure;
 
 /// <summary>
 /// Spreads its subscribers over a number of slots and notifies one slot per tick.
 /// </summary>
-internal sealed class Heartbeat : IHeartbeat
+public sealed class Heartbeat : IHeartbeat
 {
     private const int SlotCount = 9;
 
@@ -23,7 +25,7 @@ internal sealed class Heartbeat : IHeartbeat
     /// The heartbeat used by all servers within this process. Beats often enough to
     /// stay below the idle timeout of 60 seconds commonly used by reverse proxies.
     /// </summary>
-    internal static IHeartbeat Shared { get; set; } = new Heartbeat(TimeSpan.FromSeconds(45));
+    public static IHeartbeat Shared { get; internal set; } = new Heartbeat(TimeSpan.FromSeconds(45));
 
     public TimeSpan Interval { get; }
 

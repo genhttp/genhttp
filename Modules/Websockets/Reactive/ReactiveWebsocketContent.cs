@@ -20,8 +20,18 @@ public sealed class ReactiveWebsocketContent(IReactiveHandler handler, IRequest 
     {
         await sink.Stream.FlushAsync();
 
-        await using var connection = new WebsocketConnection(request, sink, settings);
+        var connection = new WebsocketConnection(request, sink, settings);
 
+        await using (connection)
+        {
+            await HandleAsync(connection);
+        }
+
+        connection.ThrowIfAborted();
+    }
+
+    private async ValueTask HandleAsync(WebsocketConnection connection)
+    {
         connection.KeepAlive(expectPong: true);
 
         await handler.OnConnected(connection);
@@ -76,8 +86,6 @@ public sealed class ReactiveWebsocketContent(IReactiveHandler handler, IRequest 
                     continue;
             }
         }
-
-        connection.ThrowIfAborted();
     }
 
 }

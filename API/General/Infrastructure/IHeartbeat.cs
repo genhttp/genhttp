@@ -28,7 +28,7 @@ public interface IHeartbeat
     /// </remarks>
     /// <example>
     /// <code>
-    /// using var subscription = request.Server.Heartbeat.Subscribe(async () =>
+    /// using var subscription = request.Server.Heartbeat?.Subscribe(async () =>
     /// {
     ///     await connection.PingAsync();
     ///     return true;

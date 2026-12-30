@@ -1,5 +1,7 @@
 using GenHTTP.Api.Infrastructure;
 
+using GenHTTP.Engine.Shared.Infrastructure;
+
 namespace GenHTTP.Testing.Acceptance.Utilities;
 
 /// <summary>

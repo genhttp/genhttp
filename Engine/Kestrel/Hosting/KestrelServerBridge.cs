@@ -45,6 +45,8 @@ internal sealed class KestrelServerBridge : IServer
 
     public ILoggerFactory Logging => Configuration.Logging;
 
+    public IHeartbeat Heartbeat => Shared.Infrastructure.Heartbeat.Shared;
+
     public IEndPointCollection EndPoints => _endpoints;
 
     public IHandler Handler { get; }

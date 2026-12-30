@@ -58,9 +58,9 @@ public interface IServer : IAsyncDisposable
     /// long-lived connections alive.
     /// </summary>
     /// <remarks>
-    /// Shared by all servers within the process and idle without any subscriber.
+    /// Provided by all engines, but may be missing on custom server implementations.
     /// </remarks>
-    IHeartbeat Heartbeat => Infrastructure.Heartbeat.Shared;
+    IHeartbeat? Heartbeat => null;
     
     /// <summary>
     /// The endpoints the server is listening on.

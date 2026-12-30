@@ -29,6 +29,8 @@ internal sealed class ImplicitServer : IServer
 
     public ILoggerFactory Logging { get; }
 
+    public IHeartbeat Heartbeat => Engine.Shared.Infrastructure.Heartbeat.Shared;
+
     public IEndPointCollection EndPoints { get; }
 
     public IHandler Handler { get; }

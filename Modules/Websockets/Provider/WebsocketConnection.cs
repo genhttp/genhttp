@@ -18,6 +18,8 @@ public sealed class WebsocketConnection : IReactiveConnection, IImperativeConnec
     private const string MessageNotFinished = "New message started before the previous one was finished";
     private const string InvalidUtf8 = "Invalid UTF-8";
 
+    private static readonly TimeSpan StuckWriteTimeout = TimeSpan.FromSeconds(5);
+
     private readonly IBufferWriter<byte> _writer;
     private readonly Stream _stream;
     private readonly PipeReader _pipeReader;
@@ -38,6 +40,8 @@ public sealed class WebsocketConnection : IReactiveConnection, IImperativeConnec
     private IDisposable? _keepAlive;
 
     private bool _expectPong;
+
+    private double _idleAfter;
 
     // When the pending read started, or zero if the client is not waited for
     private long _waitingSince;
@@ -101,7 +105,7 @@ public sealed class WebsocketConnection : IReactiveConnection, IImperativeConnec
         {
             BeginWrite();
             Frame.Write(_writer, payload, opcode: (byte)opcode, fin);
-            if (flush) await _stream.FlushAsync(OrAborted(token));
+            if (flush) await FlushStreamAsync(token);
         }
         finally
         {
@@ -117,7 +121,7 @@ public sealed class WebsocketConnection : IReactiveConnection, IImperativeConnec
         {
             BeginWrite();
             Frame.WritePing(_writer);
-            if (flush) await _stream.FlushAsync(OrAborted(token));
+            if (flush) await FlushStreamAsync(token);
         }
         finally
         {
@@ -133,7 +137,7 @@ public sealed class WebsocketConnection : IReactiveConnection, IImperativeConnec
         {
             BeginWrite();
             Frame.WritePong(_writer, payload);
-            if (flush) await _stream.FlushAsync(OrAborted(token));
+            if (flush) await FlushStreamAsync(token);
         }
         finally
         {
@@ -161,11 +165,15 @@ public sealed class WebsocketConnection : IReactiveConnection, IImperativeConnec
 
             BeginWrite();
             Frame.WriteClose(_writer, reason, statusCode);
-            if (flush) await _stream.FlushAsync(OrAborted(token));
+            if (flush) await FlushStreamAsync(token);
         }
         catch (IOException) when (!_ended.IsCancellationRequested)
         {
             Abort();
+        }
+        catch (Exception) when (_aborted)
+        {
+            // the client went away in the meantime
         }
         finally
         {
@@ -180,7 +188,7 @@ public sealed class WebsocketConnection : IReactiveConnection, IImperativeConnec
         try
         {
             BeginWrite();
-            await _stream.FlushAsync(OrAborted(token));
+            await FlushStreamAsync(token);
         }
         finally
         {
@@ -198,8 +206,16 @@ public sealed class WebsocketConnection : IReactiveConnection, IImperativeConnec
         Volatile.Write(ref _lastWrite, Environment.TickCount64);
     }
 
-    // Releases a write that is stuck as soon as the client turns out to be gone
-    private CancellationToken OrAborted(CancellationToken token) => token.CanBeCanceled ? token : _ended.Token;
+    // Also cancelled as soon as the client turns out to be gone, which releases a write that is stuck
+    private Task FlushStreamAsync(CancellationToken token)
+        => token.CanBeCanceled ? FlushLinkedAsync(token) : _stream.FlushAsync(_ended.Token);
+
+    private async Task FlushLinkedAsync(CancellationToken token)
+    {
+        using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, _ended.Token);
+
+        await _stream.FlushAsync(linked.Token);
+    }
 
     public async ValueTask<IWebsocketFrame> ReadFrameAsync(CancellationToken token = default)
     {
@@ -220,6 +236,12 @@ public sealed class WebsocketConnection : IReactiveConnection, IImperativeConnec
 
     public bool TryReadFrame(out IWebsocketFrame frame)
     {
+        if (_aborted)
+        {
+            frame = new WebsocketFrame(this, FrameType.Close);
+            return true;
+        }
+
         Advance();
 
         if (_skipFrameInit)
@@ -517,11 +539,15 @@ public sealed class WebsocketConnection : IReactiveConnection, IImperativeConnec
     /// <param name="expectPong">Whether a client that does not answer is considered to be gone, which requires that frames are read continuously</param>
     internal void KeepAlive(bool expectPong)
     {
-        if (!Settings.KeepAlive || _writeLock is null) return;
+        var heartbeat = _server.Heartbeat;
+
+        if (!Settings.KeepAlive || _writeLock is null || heartbeat is null) return;
 
         _expectPong = expectPong;
 
-        _keepAlive = _server.Heartbeat.Subscribe(BeatAsync);
+        _idleAfter = heartbeat.Interval.TotalMilliseconds / 4;
+
+        _keepAlive = heartbeat.Subscribe(BeatAsync);
     }
 
     private async ValueTask<bool> BeatAsync()
@@ -547,7 +573,7 @@ public sealed class WebsocketConnection : IReactiveConnection, IImperativeConnec
             lastActivity = Math.Min(lastActivity, waitingSince);
         }
 
-        if (now - lastActivity < _server.Heartbeat.Interval.TotalMilliseconds / 4)
+        if (now - lastActivity < _idleAfter)
         {
             return true;
         }
@@ -640,14 +666,16 @@ public sealed class WebsocketConnection : IReactiveConnection, IImperativeConnec
 
     #region Disposable Pattern
 
-    // The handler has ended. A write in flight finishes first, under the lock, and every one after it is refused rather
-    // than reaching a sink the engine may already have given to another connection.
+    // The handler has ended. A write in flight finishes first, unless the client does not take it, and every one after it
+    // is refused rather than reaching a sink the engine may already have given to another connection.
     public async ValueTask DisposeAsync()
     {
         _keepAlive?.Dispose();
 
-        if (_writeLock is not null)
+        if (_writeLock is not null && !await _writeLock.WaitAsync(StuckWriteTimeout))
         {
+            Abort();
+
             await _writeLock.WaitAsync();
         }
 

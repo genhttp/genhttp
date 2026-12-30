@@ -178,6 +178,49 @@ public sealed class KeepAliveTests
 
     [TestMethod]
     [MultiEngineTest]
+    public async Task TestStalledBroadcastDoesNotOutliveTheHandler(ServerEngine engine)
+    {
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+
+        var broadcast = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var websocket = Ws.Functional()
+                          .OnConnected(connection =>
+                          {
+                              _ = Task.Run(async () =>
+                              {
+                                  try
+                                  {
+                                      while (true)
+                                      {
+                                          await connection.WriteAsync(new byte[1024 * 1024], token: cts.Token);
+                                      }
+                                  }
+                                  catch
+                                  {
+                                      broadcast.SetResult();
+                                  }
+                              });
+
+                              return ValueTask.CompletedTask;
+                          })
+                          .OnClose((_, _) => ValueTask.CompletedTask);
+
+        await using var host = await TestHost.RunAsync(websocket, engine: engine);
+
+        await using var client = new RawWebSocketClient();
+
+        await client.ConnectAsync("127.0.0.1", host.Port, cts.Token);
+
+        // says goodbye without ever reading what the server sends
+        await Task.Delay(500, cts.Token);
+        await client.SendRawInChunksAsync(RawWebSocketClient.BuildClientFrame([], 0x8, true), 64, cts.Token);
+
+        await broadcast.Task.WaitAsync(TimeSpan.FromSeconds(12));
+    }
+
+    [TestMethod]
+    [MultiEngineTest]
     public async Task TestBusyHandlerDoesNotLoseItsClient(ServerEngine engine)
     {
         using var heartbeat = new FastHeartbeat();

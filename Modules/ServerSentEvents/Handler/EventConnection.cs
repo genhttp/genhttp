@@ -32,7 +32,11 @@ public sealed class EventConnection : IEventConnection, IAsyncDisposable
 
     private readonly IServer _server;
 
+    private volatile bool _connected = true;
+
     private IDisposable? _keepAlive;
+
+    private double _idleAfter;
 
     private long _lastWrite = Environment.TickCount64;
 
@@ -42,7 +46,7 @@ public sealed class EventConnection : IEventConnection, IAsyncDisposable
 
     public string? LastEventId { get; }
 
-    public bool Connected { get; private set; }
+    public bool Connected => _connected;
 
     public CancellationToken Aborted => _ended.Token;
 
@@ -63,8 +67,6 @@ public sealed class EventConnection : IEventConnection, IAsyncDisposable
         Formatters = formatters;
 
         _server = request.Server;
-
-        Connected = true;
     }
 
     #endregion
@@ -107,7 +109,7 @@ public sealed class EventConnection : IEventConnection, IAsyncDisposable
     {
         if (await SendAsync($"retry: {milliseconds}{NL}{NL}"))
         {
-            Connected = false;
+            Disconnect();
             return true;
         }
 
@@ -161,7 +163,7 @@ public sealed class EventConnection : IEventConnection, IAsyncDisposable
 
     private void Disconnect()
     {
-        Connected = false;
+        _connected = false;
 
         _ = _ended.CancelAsync();
     }
@@ -173,7 +175,16 @@ public sealed class EventConnection : IEventConnection, IAsyncDisposable
     /// <summary>
     /// Sends an empty comment whenever the connection is idle.
     /// </summary>
-    internal void KeepAlive() => _keepAlive = _server.Heartbeat.Subscribe(BeatAsync);
+    internal void KeepAlive()
+    {
+        var heartbeat = _server.Heartbeat;
+
+        if (heartbeat is null) return;
+
+        _idleAfter = heartbeat.Interval.TotalMilliseconds / 4;
+
+        _keepAlive = heartbeat.Subscribe(BeatAsync);
+    }
 
     private async ValueTask<bool> BeatAsync()
     {
@@ -184,7 +195,7 @@ public sealed class EventConnection : IEventConnection, IAsyncDisposable
 
         if (!Connected) return false;
 
-        if (Environment.TickCount64 - Volatile.Read(ref _lastWrite) < _server.Heartbeat.Interval.TotalMilliseconds / 4)
+        if (Environment.TickCount64 - Volatile.Read(ref _lastWrite) < _idleAfter)
         {
             return true;
         }
