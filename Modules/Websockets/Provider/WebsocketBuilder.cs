@@ -101,13 +101,14 @@ public abstract class WebsocketBuilder<T> : IHandlerBuilder<T> where T : Websock
 
     /// <summary>
     /// By default, the server pings idle connections about every 45 seconds, so they are not dropped by
-    /// reverse proxies, and closes the ones with a client that is gone. Use this option if you
+    /// reverse proxies, and closes the ones with a client that is gone or does not
+    /// accept a message within about four minutes. Use this option if you
     /// would like to manage this yourself.
     /// </summary>
     /// <remarks>
     /// Without a keep-alive, idle connections will be closed by reverse proxies and NAT gateways (typically
     /// after 60 seconds) as well as by engines with a read timeout (such as Ioxide, after 120 seconds). Clients
-    /// that vanish without closing the connection will not be detected.
+    /// that vanish without closing the connection or that stop reading will not be detected.
     /// </remarks>
     public T DisableKeepAlive()
     {

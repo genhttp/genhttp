@@ -149,9 +149,6 @@ public sealed class KeepAliveTests
                               {
                                   try
                                   {
-                                      // let the server ping first, then write more than the client will ever take
-                                      await Task.Delay(700);
-
                                       while (true)
                                       {
                                           await connection.WriteAsync(new byte[1024 * 1024]);
@@ -173,6 +170,41 @@ public sealed class KeepAliveTests
         await client.ConnectAsync("127.0.0.1", host.Port, cts.Token);
 
         await broadcast.Task.WaitAsync(cts.Token);
+        await heartbeat.WaitUntilUnusedAsync(cts.Token);
+    }
+
+    [TestMethod]
+    [MultiEngineTest]
+    public async Task TestHandlerStuckOnStalledClientIsNotified(ServerEngine engine)
+    {
+        using var heartbeat = new FastHeartbeat();
+        using var cts = new CancellationTokenSource(TimeSpan.FromSeconds(20));
+
+        var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        var websocket = Ws.Functional()
+                          .OnMessage(async (connection, _) =>
+                          {
+                              while (true)
+                              {
+                                  await connection.WriteAsync(new byte[1024 * 1024]);
+                              }
+                          })
+                          .OnClose((_, _) =>
+                          {
+                              closed.SetResult();
+                              return ValueTask.CompletedTask;
+                          });
+
+        await using var host = await TestHost.RunAsync(websocket, engine: engine);
+
+        await using var client = new RawWebSocketClient();
+
+        await client.ConnectAsync("127.0.0.1", host.Port, cts.Token);
+
+        await client.SendTextInTcpChunksAsync("go", 64, cts.Token);
+
+        await closed.Task.WaitAsync(cts.Token);
         await heartbeat.WaitUntilUnusedAsync(cts.Token);
     }
 

@@ -41,7 +41,7 @@ public sealed class WebsocketConnection : IReactiveConnection, IImperativeConnec
 
     private bool _expectPong;
 
-    private double _idleAfter;
+    private double _idleAfter, _stuckAfter;
 
     // When the pending read started, or zero if the client is not waited for
     private long _waitingSince;
@@ -546,6 +546,7 @@ public sealed class WebsocketConnection : IReactiveConnection, IImperativeConnec
         _expectPong = expectPong;
 
         _idleAfter = heartbeat.Interval.TotalMilliseconds / 4;
+        _stuckAfter = heartbeat.Interval.TotalMilliseconds * 5;
 
         _keepAlive = heartbeat.Subscribe(BeatAsync);
     }
@@ -580,7 +581,11 @@ public sealed class WebsocketConnection : IReactiveConnection, IImperativeConnec
 
         if (!_writeLock!.Wait(0))
         {
-            return true;
+            // A slow client may take its time, but not forever
+            if (now - Volatile.Read(ref _lastWrite) < _stuckAfter) return true;
+
+            Abort();
+            return false;
         }
 
         try
@@ -588,6 +593,7 @@ public sealed class WebsocketConnection : IReactiveConnection, IImperativeConnec
             if (_ended.IsCancellationRequested) return false;
 
             _lastPing = now;
+            Volatile.Write(ref _lastWrite, now);
 
             Frame.WritePing(_writer);
             await _stream.FlushAsync(_ended.Token);

@@ -65,12 +65,12 @@ public sealed class FunctionalWebsocketBuilder : IHandlerBuilder<FunctionalWebso
 
     /// <summary>
     /// Stops the server from pinging idle connections and from closing the ones with a client
-    /// that is gone, which it does by default.
+    /// that is gone or does not accept a message within about four minutes, which it does by default.
     /// </summary>
     /// <remarks>
     /// Without a keep-alive, idle connections will be closed by reverse proxies and NAT gateways (typically
     /// after 60 seconds) as well as by engines with a read timeout (such as Ioxide, after 120 seconds). Clients
-    /// that vanish without closing the connection will not be detected.
+    /// that vanish without closing the connection or that stop reading will not be detected.
     /// </remarks>
     public FunctionalWebsocketBuilder DisableKeepAlive()
     {

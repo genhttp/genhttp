@@ -1,3 +1,4 @@
+using GenHTTP.Api.Infrastructure;
 using GenHTTP.Api.Protocol;
 
 using GenHTTP.Modules.Websockets.Protocol;
@@ -67,25 +68,25 @@ public sealed class ReactiveWebsocketContent(IReactiveHandler handler, IRequest 
                 break;
             }
 
-            switch (frame.Type)
+            try
             {
-                case FrameType.Text:
-                    await handler.OnMessage(connection, frame);
-                    continue;
-                case FrameType.Ping:
-                    await handler.OnPing(connection, frame);
-                    continue;
-                case FrameType.Pong:
-                    await handler.OnPong(connection, frame);
-                    continue;
-                case FrameType.Continue:
-                    await handler.OnContinue(connection, frame);
-                    continue;
-                case FrameType.Binary:
-                    await handler.OnBinary(connection, frame);
-                    continue;
+                await DispatchAsync(connection, frame);
+            }
+            catch (Exception e) when ((e is OperationCanceledException or ConnectionClosedException) && connection.Aborted.IsCancellationRequested)
+            {
+                // the client is gone, which is reported by the next read
             }
         }
     }
+
+    private ValueTask DispatchAsync(WebsocketConnection connection, IWebsocketFrame frame) => frame.Type switch
+    {
+        FrameType.Text => handler.OnMessage(connection, frame),
+        FrameType.Ping => handler.OnPing(connection, frame),
+        FrameType.Pong => handler.OnPong(connection, frame),
+        FrameType.Continue => handler.OnContinue(connection, frame),
+        FrameType.Binary => handler.OnBinary(connection, frame),
+        _ => ValueTask.CompletedTask
+    };
 
 }
