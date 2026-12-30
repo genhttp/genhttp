@@ -77,9 +77,6 @@ public sealed class DecompressionTests
         Assert.AreEqual(TestContent, responseBody);
     }
 
-    /// <summary>
-    /// As a developer, I expect requests with unknown Content-Encoding to pass through unchanged.
-    /// </summary>
     [TestMethod]
     [MultiEngineTest]
     public async Task TestCompressedUploadCanBeStreamed(ServerEngine engine)
@@ -107,6 +104,9 @@ public sealed class DecompressionTests
         Assert.AreEqual(TestContent, await response.GetContentAsync());
     }
 
+    /// <summary>
+    /// As a developer, I expect requests with unknown Content-Encoding to pass through unchanged.
+    /// </summary>
     [TestMethod]
     [MultiEngineTest]
     public async Task TestNoDecompressionWithUnknownEncoding(ServerEngine engine)

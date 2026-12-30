@@ -58,17 +58,24 @@ public sealed class RawWebsocketConnection : IAsyncDisposable
         _socket.NoDelay = true;
     }
 
-    public async Task InitializeStream()
+    public Task InitializeStream() => InitializeStream(CancellationToken.None);
+
+    /// <summary>
+    /// Connects to the upstream, including the TLS handshake for secure endpoints.
+    /// </summary>
+    /// <param name="token">Cancels the attempt to connect</param>
+    public async Task InitializeStream(CancellationToken token)
     {
-        await _socket.ConnectAsync(_host, _port);
+        await _socket.ConnectAsync(_host, _port, token);
 
         Stream = new NetworkStream(_socket, ownsSocket: true);
 
         if (_secure)
         {
             var sslStream = new SslStream(Stream, false);
-            await sslStream.AuthenticateAsClientAsync(_host);
             Stream = sslStream;
+
+            await sslStream.AuthenticateAsClientAsync(new SslClientAuthenticationOptions { TargetHost = _host }, token);
         }
 
         Pipe = new DuplexPipe(PipeReader.Create(Stream,

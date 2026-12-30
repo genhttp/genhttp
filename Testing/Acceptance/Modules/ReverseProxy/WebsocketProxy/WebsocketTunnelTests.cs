@@ -1,4 +1,5 @@
 using System.Net;
+using System.Net.Sockets;
 using System.Net.WebSockets;
 using System.Security.Authentication;
 using System.Text;
@@ -12,7 +13,8 @@ namespace GenHTTP.Testing.Acceptance.Modules.ReverseProxy.WebsocketProxy;
 public class WebsocketTunnelTests
 {
     [TestMethod]
-    public async Task TestSecureUpstream()
+    [MultiEngineTest]
+    public async Task TestSecureUpstream(ServerEngine engine)
     {
         await using var upstreamServer = new TestHost(Layout.Create().Build(), false);
 
@@ -29,17 +31,20 @@ public class WebsocketTunnelTests
 
         var proxy = Proxy.Create().Upstream($"https://localhost:{securePort}");
 
-        await using var runner = await TestHost.RunAsync(proxy);
+        await using var runner = await TestHost.RunAsync(proxy, engine: engine);
 
         // The proxy connects to the upstream over TLS using default (non-bypassed) certificate
         // validation, so a self-signed test certificate is correctly rejected as untrusted - this
         // exercises the SslStream upgrade path in RawWebsocketConnection, not a successful tunnel.
         using var client = new ClientWebSocket();
 
+        client.Options.CollectHttpResponseDetails = true;
+
         var exception = await Assert.ThrowsExactlyAsync<WebSocketException>(() =>
             client.ConnectAsync(new Uri($"ws://localhost:{runner.Port}"), CancellationToken.None));
 
         Assert.AreEqual(WebSocketError.NotAWebSocket, exception.WebSocketErrorCode);
+        Assert.AreEqual(HttpStatusCode.BadGateway, client.HttpStatusCode);
     }
 
     [TestMethod]
@@ -114,6 +119,45 @@ public class WebsocketTunnelTests
         await using var upstream = await TestHost.RunAsync(Layout.Create(), engine: engine);
 
         await AssertBadGatewayAsync(engine, upstream.GetUrl());
+    }
+
+    [TestMethod]
+    [MultiEngineTest]
+    public async Task TestInvalidUpgradeDoesNotKeepUpstreamConnected(ServerEngine engine)
+    {
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(10));
+
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+
+        var upstream = Task.Run(async () =>
+        {
+            using var socket = await listener.AcceptSocketAsync(timeout.Token);
+
+            var buffer = new byte[4096];
+
+            await socket.ReceiveAsync(buffer, timeout.Token);
+            await socket.SendAsync("HTTP/1.1 101 Switching Protocols\r\n\r\n"u8.ToArray(), timeout.Token);
+
+            return await socket.ReceiveAsync(buffer, timeout.Token);
+        });
+
+        var proxy = Proxy.Create().Upstream($"http://127.0.0.1:{((IPEndPoint)listener.LocalEndpoint).Port}");
+
+        await using var runner = await TestHost.RunAsync(proxy, engine: engine);
+
+        var request = runner.GetRequest(method: HttpMethod.Post);
+
+        request.Headers.Add("Connection", "Upgrade");
+        request.Headers.Add("Upgrade", "websocket");
+        request.Headers.Add("Sec-WebSocket-Version", "13");
+        request.Headers.Add("Sec-WebSocket-Key", "dGhlIHNhbXBsZSBub25jZQ==");
+
+        using var response = await runner.GetResponseAsync(request);
+
+        await response.AssertStatusAsync(HttpStatusCode.MethodNotAllowed);
+
+        Assert.AreEqual(0, await upstream);
     }
 
     private static async Task AssertBadGatewayAsync(ServerEngine engine, string upstream)

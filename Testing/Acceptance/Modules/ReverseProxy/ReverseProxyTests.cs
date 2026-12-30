@@ -579,7 +579,29 @@ public sealed class ReverseProxyTests
 
         await response.AssertStatusAsync(HttpStatusCode.OK);
 
+        Assert.AreEqual("application/octet-stream", response.GetContentHeader("Content-Type"));
         Assert.AreEqual("Hello World", await response.GetContentAsync());
+    }
+
+    [TestMethod]
+    [MultiEngineTest]
+    public async Task TestNotModifiedIsRelayed(ServerEngine engine)
+    {
+        await using var upstream = await TestHost.RunAsync(Content.From(Resource.FromString("Hello World")), engine: engine);
+
+        await using var runner = await TestHost.RunAsync(Proxy.Create().Upstream(upstream.GetUrl()), defaults: false, engine: engine);
+
+        using var first = await runner.GetResponseAsync();
+
+        var request = runner.GetRequest();
+        request.Headers.Add("If-None-Match", first.GetHeader("ETag"));
+
+        using var second = await runner.GetResponseAsync(request);
+
+        await second.AssertStatusAsync(HttpStatusCode.NotModified);
+
+        Assert.IsNull(second.GetContentHeader("Content-Type"));
+        Assert.AreEqual(string.Empty, await second.GetContentAsync());
     }
 
     private sealed class UntypedContent : IResponseContent

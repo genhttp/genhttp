@@ -30,9 +30,12 @@ public sealed class WebsocketTunnelContent : IResponseContent
     /// </summary>
     /// <param name="request">The request to be upgraded, used to read the data sent by the client</param>
     /// <param name="rawWebsocketConnection">The upgraded connection to the upstream</param>
-    public WebsocketTunnelContent(IRequest request, RawWebsocketConnection rawWebsocketConnection) : this(rawWebsocketConnection)
+    public WebsocketTunnelContent(IRequest request, RawWebsocketConnection rawWebsocketConnection)
     {
         _request = request;
+
+        _rawWebsocketConnection = rawWebsocketConnection;
+        _upstreamPipe = _rawWebsocketConnection.Pipe!;
     }
 
     /// <summary>
@@ -43,6 +46,7 @@ public sealed class WebsocketTunnelContent : IResponseContent
     /// Not supported by all engines, as the response stream might be write-only. Pass the
     /// request to be independent of the engine.
     /// </remarks>
+    [Obsolete("Please use the constructor accepting the request instead")]
     public WebsocketTunnelContent(RawWebsocketConnection rawWebsocketConnection)
     {
         _rawWebsocketConnection = rawWebsocketConnection;

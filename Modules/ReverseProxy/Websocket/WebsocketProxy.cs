@@ -25,26 +25,30 @@ public sealed class WebsocketProxy(string upstream) : IHandler
 
         try
         {
-            await upstreamConnection.InitializeStream().WaitAsync(upgradeCts.Token);
+            await upstreamConnection.InitializeStream(upgradeCts.Token);
 
             await upstreamConnection.TryUpgrade(request, token: upgradeCts.Token);
+
+            var websocketHandler = new WebsocketHandler(r => new WebsocketTunnelContent(r, upstreamConnection));
+
+            return await websocketHandler.HandleAsync(request);
         }
         catch (Exception e)
         {
             await upstreamConnection.DisposeAsync();
 
+            if (e is ProviderException)
+            {
+                throw;
+            }
+
             throw e switch
             {
-                ProviderException => e,
                 OperationCanceledException => new ProviderException(ResponseStatus.GatewayTimeout, "Connection to the upstream host timed out.", e),
                 SocketException or IOException or AuthenticationException => new ProviderException(ResponseStatus.BadGateway, "Unable to connect to the upstream host.", e),
                 _ => new InvalidOperationException("Failed to upgrade upstream.", e)
             };
         }
-
-        var websocketHandler = new WebsocketHandler(r => new WebsocketTunnelContent(r, upstreamConnection));
-
-        return await websocketHandler.HandleAsync(request);
     }
 
     #endregion
