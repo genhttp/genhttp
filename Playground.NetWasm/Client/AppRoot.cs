@@ -21,14 +21,16 @@ public sealed class AppRoot : Component
                         Attr("aria-label", "Main"),
                         NavLink("/", "active", "Home"),
                         NavLink("/counter", "active", "Counter"),
-                        NavLink("/weather", "active", "Weather")))),
+                        NavLink("/weather", "active", "Weather"),
+                        NavLink("/chat", "active", "Chat")))),
             Main(
                 Class("site-main"),
                 Routes(
                     NotFound,
                     Route("/", () => new HomePage().Render()),
                     Route("/counter", () => new CounterPage().Render()),
-                    Route("/weather", () => new WeatherPage().Render()))),
+                    Route("/weather", () => new WeatherPage().Render()),
+                    Route("/chat", () => new ChatPage().Render()))),
             Footer(
                 Class("site-footer"),
                 Div(

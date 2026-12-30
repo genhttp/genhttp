@@ -1,6 +1,6 @@
 <section class="container page">
     <h1>Weather</h1>
-    <p class="muted">Data from <code>GET /api/weatherforecast</code> on the same GenHTTP server.</p>
+    <p class="muted">A typed call to <code>IWeatherApi</code>, served by GenHTTP.</p>
     @if (forecasts.Error != null) {
         <p class="field-error">Could not load: @(forecasts.Error!.Message)</p>
     } else if (forecasts.Latest == null) {
@@ -30,7 +30,7 @@
 </section>
 
 @using Demo.Shared
-@inject WeatherApi Api
+@inject IWeatherApi Api
 
 @code {
     private Resource<WeatherForecast[]> forecasts = null!;

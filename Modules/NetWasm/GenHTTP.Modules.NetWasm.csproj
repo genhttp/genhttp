@@ -11,8 +11,16 @@
 
         <ProjectReference Include="..\..\API\General\GenHTTP.Api.csproj"/>
 
+        <ProjectReference Include="..\Authentication\GenHTTP.Modules.Authentication.csproj"/>
         <ProjectReference Include="..\Compression\GenHTTP.Modules.Compression.csproj"/>
         <ProjectReference Include="..\SinglePageApplications\GenHTTP.Modules.SinglePageApplications.csproj"/>
+
+    </ItemGroup>
+
+    <ItemGroup>
+
+        <!-- passes the source generator for server functions to the app -->
+        <PackageReference Include="NwUi.ServerFunctions.Server" Version="0.24.0" PrivateAssets="none" />
 
     </ItemGroup>
 

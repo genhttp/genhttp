@@ -16,8 +16,6 @@
         <ProjectReference Include="..\Shared\Shared.csproj" />
 
         <ProjectReference Include="..\..\Engine\Internal\GenHTTP.Engine.Internal.csproj" />
-        <ProjectReference Include="..\..\Modules\Functional\GenHTTP.Modules.Functional.csproj" />
-        <ProjectReference Include="..\..\Modules\Layouting\GenHTTP.Modules.Layouting.csproj" />
         <ProjectReference Include="..\..\Modules\NetWasm\GenHTTP.Modules.NetWasm.csproj" />
         <ProjectReference Include="..\..\Modules\Practices\GenHTTP.Modules.Practices.csproj" />
 

@@ -13,8 +13,8 @@
   <ItemGroup>
     <!-- NetWasm.UI, its browser host and the .nwui source generator (through the NwUi package it depends on). -->
     <PackageReference Include="NwUi.Browser" Version="0.24.0" />
-    <!-- The browser's fetch (IFetchClient) for WeatherApi: much smaller in the Wasm than HttpClient. -->
-    <PackageReference Include="NetWasm.Browser" Version="0.18.1" />
+    <!-- Generates the clients of the contracts in Shared. -->
+    <PackageReference Include="NwUi.ServerFunctions" Version="0.24.0" />
     <ProjectReference Include="..\Shared\Shared.csproj" />
   </ItemGroup>
   <ItemGroup>

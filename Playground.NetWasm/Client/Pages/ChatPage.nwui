@@ -1,0 +1,63 @@
+<section class="container narrow page">
+    <h1>Chat</h1>
+    <p class="muted">Messages are pushed by the server to every open browser.</p>
+    <p><input id="draft" placeholder="Say something" @bind="draft" /> <button id="send" class="btn btn-primary" @onclick="() => _ = SendAsync()">Send</button></p>
+    <p id="status">@Status</p>
+    <ul id="messages">
+        @foreach (var m in messages.Value) {
+            <li><code>@m.SentAt</code> @m.Text</li>
+        }
+    </ul>
+</section>
+
+@using System
+@using System.Threading
+@using Demo.Shared
+@using NetWasm.UI.ServerFunctions
+@inject IChatApi Api
+
+@code {
+    private readonly Signal<string> draft = new("");
+    [Reactive("")] private partial string Status { get; set; }
+
+    private readonly Signal<ChatMessage[]> messages = new(new ChatMessage[0]);
+    private readonly CancellationTokenSource closed = new();
+
+    partial void OnInit()
+    {
+        OnCleanup(() => closed.Cancel());
+        _ = ListenAsync();
+    }
+
+    private async Task SendAsync()
+    {
+        try
+        {
+            await Api.SendAsync(draft.Value, default);
+            draft.Value = "";
+            Status = "";
+        }
+        catch (ServerFunctionException e)
+        {
+            Status = e.Message;
+        }
+    }
+
+    private async Task ListenAsync()
+    {
+        try
+        {
+            await foreach (var message in Api.ListenAsync(closed.Token))
+            {
+                messages.Value = [.. messages.Value, message];
+            }
+        }
+        catch (OperationCanceledException)
+        {
+        }
+        catch (ServerFunctionException e)
+        {
+            Status = "Disconnected: " + e.Message;
+        }
+    }
+}
