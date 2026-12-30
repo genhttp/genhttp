@@ -14,6 +14,10 @@ public static class ResourceTree
     /// Creates a resource tree that will provide all embedded
     /// resources provided by the currently executing assembly.
     /// </summary>
+    /// <remarks>
+    /// Not available in applications compiled with Native AOT for .NET 10. Pass the assembly instead,
+    /// e.g. <c>typeof(Program).Assembly</c>.
+    /// </remarks>
     public static EmbeddedResourceTreeBuilder FromAssembly()
     {
         var assembly = Assembly.GetCallingAssembly();
@@ -40,6 +44,10 @@ public static class ResourceTree
     /// resources provided by the executing assembly and starting
     /// with the given prefix (e.g. "My.Namespace.Folder").
     /// </summary>
+    /// <remarks>
+    /// Not available in applications compiled with Native AOT for .NET 10. Pass the assembly instead,
+    /// e.g. <c>typeof(Program).Assembly</c>.
+    /// </remarks>
     public static EmbeddedResourceTreeBuilder FromAssembly(string root) => FromAssembly(Assembly.GetCallingAssembly(), root);
 
     /// <summary>

@@ -1,4 +1,6 @@
-﻿using GenHTTP.Api.Content;
+﻿using System.Diagnostics.CodeAnalysis;
+
+using GenHTTP.Api.Content;
 using GenHTTP.Api.Infrastructure;
 using GenHTTP.Api.Protocol;
 
@@ -6,7 +8,7 @@ using GenHTTP.Modules.DependencyInjection.Infrastructure;
 
 namespace GenHTTP.Modules.DependencyInjection.Basics;
 
-internal sealed class HandlerIntegration<T> : IHandler where T: class, IDependentHandler
+internal sealed class HandlerIntegration<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] T> : IHandler where T: class, IDependentHandler
 {
 
     public ValueTask PrepareAsync(IServer server) => ValueTask.CompletedTask;

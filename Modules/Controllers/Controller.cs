@@ -18,5 +18,6 @@ public static class Controller
     /// </summary>
     /// <param name="instance">The instance to be used</param>
     /// <returns>The newly created request handler</returns>
+    [RequiresUnreferencedCode("The methods of the controller might be removed by trimming. Pass its type instead (e.g. via AddController<T>()) or preserve its members.")]
     public static ControllerBuilder From(object instance) => new ControllerBuilder().Instance(instance);
 }

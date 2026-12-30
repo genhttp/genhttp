@@ -21,5 +21,6 @@ public static class ServiceResource
     /// specified resource instance to generate responses.
     /// </summary>
     /// <param name="instance">The instance to be provided</param>
+    [RequiresUnreferencedCode("The methods of the service might be removed by trimming. Pass its type instead (e.g. via AddService<T>()) or preserve its members.")]
     public static ServiceResourceBuilder From(object instance) => new ServiceResourceBuilder().Instance(instance);
 }

@@ -1,10 +1,12 @@
-﻿using System.Reflection;
+﻿using System.Diagnostics.CodeAnalysis;
+using System.Reflection;
 
 namespace GenHTTP.Modules.Reflection.Operations;
 
 public static class InterceptorAnalyzer
 {
 
+    [UnconditionalSuppressMessage("Trimming", "IL2072", Justification = "The new() constraint of the attribute preserves the constructor of the interceptor")]
     public static IReadOnlyList<IOperationInterceptor> GetInterceptors(MethodInfo method)
     {
         var interceptors = new List<IOperationInterceptor>();

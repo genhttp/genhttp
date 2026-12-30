@@ -1,4 +1,6 @@
-﻿using GenHTTP.Api.Protocol;
+﻿using System.Diagnostics.CodeAnalysis;
+
+using GenHTTP.Api.Protocol;
 
 using Microsoft.Extensions.DependencyInjection;
 
@@ -7,7 +9,7 @@ namespace GenHTTP.Modules.DependencyInjection.Infrastructure;
 internal static class HandlerResolver
 {
 
-    internal static T Obtain<T>(IRequest request)
+    internal static T Obtain<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] T>(IRequest request)
     {
         var scope = request.GetServiceScope();
 

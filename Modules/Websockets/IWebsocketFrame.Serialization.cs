@@ -1,4 +1,6 @@
-﻿namespace GenHTTP.Modules.Websockets;
+﻿using System.Diagnostics.CodeAnalysis;
+
+namespace GenHTTP.Modules.Websockets;
 
 public static class WebsocketFrameSerializationExtensions
 {
@@ -9,7 +11,7 @@ public static class WebsocketFrameSerializationExtensions
     /// <typeparam name="T">The expected type of data</typeparam>
     /// <returns>The deserialized data</returns>
     /// <exception cref="InvalidOperationException">Thrown, if no serialization format has been passed to the handler builder or the deserialization attempt fails</exception>
-    public static async ValueTask<T> ReadPayloadAsync<T>(this IWebsocketFrame frame)
+    public static async ValueTask<T> ReadPayloadAsync<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] T>(this IWebsocketFrame frame)
     {
         if (frame.Connection.Settings.Formatters.CanHandle(typeof(T)))
         {

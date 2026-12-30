@@ -1,4 +1,5 @@
-﻿using System.Reflection;
+﻿using System.Diagnostics.CodeAnalysis;
+using System.Reflection;
 using System.Text.RegularExpressions;
 
 using GenHTTP.Api.Content;
@@ -18,6 +19,7 @@ public sealed partial class ControllerHandler : IHandler, IServiceMethodProvider
 
     #region Get-/Setters
 
+    [DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicMethods | DynamicallyAccessedMemberTypes.NonPublicMethods)]
     private Type Type { get; }
 
     private Func<IRequest, ValueTask<object>> InstanceProvider { get; }
@@ -32,7 +34,7 @@ public sealed partial class ControllerHandler : IHandler, IServiceMethodProvider
 
     #region Initialization
 
-    public ControllerHandler(Type type, Func<IRequest, ValueTask<object>> instanceProvider, ExecutionSettings executionSettings, MethodRegistry registry)
+    public ControllerHandler([DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicMethods | DynamicallyAccessedMemberTypes.NonPublicMethods)] Type type, Func<IRequest, ValueTask<object>> instanceProvider, ExecutionSettings executionSettings, MethodRegistry registry)
     {
         Type = type;
         InstanceProvider = instanceProvider;

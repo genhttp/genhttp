@@ -1,4 +1,6 @@
-﻿using GenHTTP.Modules.OpenApi.Discovery;
+﻿using System.Diagnostics.CodeAnalysis;
+
+using GenHTTP.Modules.OpenApi.Discovery;
 using GenHTTP.Modules.OpenApi.Handler;
 
 namespace GenHTTP.Modules.OpenApi;
@@ -10,6 +12,7 @@ namespace GenHTTP.Modules.OpenApi;
 /// </summary>
 public static class ApiDescription
 {
+    internal const string DynamicCodeMessage = "OpenAPI specifications cannot be generated in applications compiled with Native AOT.";
 
     /// <summary>
     /// Creates a pre-configured concern to be added to a layout or any other handler.
@@ -21,6 +24,7 @@ public static class ApiDescription
     /// If you use other handlers or specific concerns to provide your API, you will need to implement
     /// <see cref="IApiExplorer" /> instances and pass them to the <see cref="With" /> method.
     /// </remarks>
+    [RequiresDynamicCode(DynamicCodeMessage)]
     public static OpenApiConcernBuilder Create() => With(ApiDiscovery.Default());
 
     /// <summary>
@@ -29,6 +33,7 @@ public static class ApiDescription
     /// </summary>
     /// <param name="discovery">The explorer registry to be used to analyze the handler chain</param>
     /// <returns>The newly generated concern</returns>
+    [RequiresDynamicCode(DynamicCodeMessage)]
     public static OpenApiConcernBuilder With(ApiDiscoveryRegistryBuilder discovery) => new(discovery.Build());
 
 }

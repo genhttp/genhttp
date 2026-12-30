@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 
@@ -27,40 +28,79 @@ public static class ResultUnwrapping
     /// </remarks>
     public static Func<object?, ValueTask<object?>> For(Type returnType)
     {
-        if (returnType == typeof(Task))
+        for (var type = returnType; type != null; type = type.BaseType)
         {
-            return AwaitTask;
-        }
-
-        if (returnType == typeof(ValueTask))
-        {
-            return AwaitValueTask;
-        }
-
-        if (RuntimeFeature.IsDynamicCodeSupported)
-        {
-            for (var type = returnType; type != null; type = type.BaseType)
+            if (type == typeof(Task))
             {
-                if (!type.IsGenericType)
-                {
-                    continue;
-                }
+                return AwaitTask;
+            }
 
-                var definition = type.GetGenericTypeDefinition();
+            if (type == typeof(ValueTask))
+            {
+                return AwaitValueTask;
+            }
 
-                if (definition == typeof(Task<>))
-                {
-                    return AwaitTaskMethod.MakeGenericMethod(type.GenericTypeArguments).CreateDelegate<Func<object?, ValueTask<object?>>>();
-                }
+            if (!type.IsGenericType)
+            {
+                continue;
+            }
 
-                if (definition == typeof(ValueTask<>))
-                {
-                    return AwaitValueTaskMethod.MakeGenericMethod(type.GenericTypeArguments).CreateDelegate<Func<object?, ValueTask<object?>>>();
-                }
+            var definition = type.GetGenericTypeDefinition();
+
+            if (definition == typeof(Task<>))
+            {
+                return type.IsGenericallyVoid() ? AwaitTask : ForTaskOf(type);
+            }
+
+            if (definition == typeof(ValueTask<>))
+            {
+                return ForValueTaskOf(type);
             }
         }
 
-        return AwaitDynamic;
+        return AwaitUndeclared;
+    }
+
+    [DynamicDependency(nameof(Task<>.Result), typeof(Task<>))]
+    [UnconditionalSuppressMessage("Trimming", "IL2070", Justification = "Preserved by the dynamic dependency")]
+    [UnconditionalSuppressMessage("Trimming", "IL2060", Justification = "The type argument has no requirements")]
+    private static Func<object?, ValueTask<object?>> ForTaskOf(Type type)
+    {
+        if (RuntimeFeature.IsDynamicCodeSupported)
+        {
+            return AwaitTaskMethod.MakeGenericMethod(type.GenericTypeArguments).CreateDelegate<Func<object?, ValueTask<object?>>>();
+        }
+
+        var property = type.GetProperty(nameof(Task<>.Result))!;
+
+        return async result =>
+        {
+            if (result == null)
+            {
+                return null;
+            }
+
+            await (Task)result;
+
+            return property.GetValue(result);
+        };
+    }
+
+    [DynamicDependency(nameof(ValueTask<>.AsTask), typeof(ValueTask<>))]
+    [UnconditionalSuppressMessage("Trimming", "IL2070", Justification = "Preserved by the dynamic dependency")]
+    [UnconditionalSuppressMessage("Trimming", "IL2060", Justification = "The type argument has no requirements")]
+    private static Func<object?, ValueTask<object?>> ForValueTaskOf(Type type)
+    {
+        if (RuntimeFeature.IsDynamicCodeSupported)
+        {
+            return AwaitValueTaskMethod.MakeGenericMethod(type.GenericTypeArguments).CreateDelegate<Func<object?, ValueTask<object?>>>();
+        }
+
+        var method = type.GetMethod(nameof(ValueTask<>.AsTask))!;
+
+        var unwrap = ForTaskOf(method.ReturnType);
+
+        return result => unwrap((result != null) ? method.Invoke(result, null) : null);
     }
 
     private static async ValueTask<object?> AwaitTask(object? result)
@@ -87,35 +127,21 @@ public static class ResultUnwrapping
 
     private static async ValueTask<object?> AwaitValueTaskOf<T>(object? result) => (result != null) ? await (ValueTask<T>)result : null;
 
-    [RuntimeAsyncMethodGenerationAttribute(false)]
-    private static async ValueTask<object?> AwaitDynamic(object? result)
+    private static ValueTask<object?> AwaitUndeclared(object? result)
     {
-        if (result == null)
+        if (result is Task or ValueTask || IsValueTaskOf(result))
         {
-            return null;
+            return For(result.GetType())(result);
         }
 
-        var type = result.GetType();
+        return new(result);
+    }
 
-        if (type == typeof(ValueTask) || type == typeof(Task))
-        {
-            dynamic task = result;
+    private static bool IsValueTaskOf([NotNullWhen(true)] object? result)
+    {
+        var type = result?.GetType();
 
-            await task;
-
-            return null;
-        }
-
-        if (type.IsAsyncGeneric())
-        {
-            dynamic task = result;
-
-            await task;
-
-            return type.IsGenericallyVoid() ? null : task.Result;
-        }
-
-        return result;
+        return type != null && type.IsValueType && type.IsGenericType && type.GetGenericTypeDefinition() == typeof(ValueTask<>);
     }
 
 }

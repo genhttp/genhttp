@@ -9,6 +9,7 @@
         <LangVersion>14.0</LangVersion>
         <Nullable>enable</Nullable>
         <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+        <IsAotCompatible>true</IsAotCompatible>
         <ImplicitUsings>enable</ImplicitUsings>
 
         <AssemblyVersion>11.4.1.0</AssemblyVersion>

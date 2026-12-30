@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Linq.Expressions;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -27,7 +28,7 @@ internal static class OptimizedDelegate
     /// <exception cref="CodeGenerationException">Thrown, if the compilation failed for some reason</exception>
     internal static Func<T, Operation, IRequest, IHandler, MethodRegistry, RoutingMatch, RequestInterception, ValueTask<IResponse?>>? Compile<T>(Operation operation)
     {
-        if (!Supported) return null;
+        if (!RuntimeFeature.IsDynamicCodeSupported || !Supported) return null;
 
         String? code = null;
 
@@ -35,7 +36,9 @@ internal static class OptimizedDelegate
         {
             code = CodeProvider.Generate(operation);
 
+#pragma warning disable IL2026
             return DelegateProvider.Compile<T>(code, operation);
+#pragma warning restore IL2026
         }
         catch (Exception e)
         {
@@ -54,6 +57,7 @@ internal static class OptimizedDelegate
     /// </remarks>
     /// <param name="operation">The operation to retrieve the delegate from</param>
     /// <returns>The delegate to be passed to the compiled code</returns>
+    [UnconditionalSuppressMessage("AOT", "IL3050", Justification = "Only used if code generation is supported")]
     internal static Delegate GetTypedDelegate(Operation operation)
     {
         var del = operation.Delegate ?? throw new InvalidOperationException("Operation is not based on a delegate");
@@ -108,7 +112,9 @@ internal static class OptimizedDelegate
             return false;
         }
         
+#pragma warning disable IL2026
         var assemblyLoadMethod = typeof(System.Reflection.Assembly).GetMethod("Load", new[] { typeof(byte[]) });
+#pragma warning restore IL2026
         
         if (assemblyLoadMethod == null)
         {

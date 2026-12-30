@@ -1,4 +1,5 @@
-﻿using System.Xml.Serialization;
+﻿using System.Diagnostics.CodeAnalysis;
+using System.Xml.Serialization;
 
 using GenHTTP.Api.Protocol;
 
@@ -6,6 +7,8 @@ using GenHTTP.Modules.IO.Pooling;
 
 namespace GenHTTP.Modules.Conversion.Serializers.Xml;
 
+[RequiresDynamicCode("XML serialization needs to generate code at runtime.")]
+[RequiresUnreferencedCode("XML serialization accesses the members of the serialized types via reflection.")]
 public sealed class XmlContent : PooledContent<XmlContent>, IResponseContent
 {
     private static readonly object NoData = new();

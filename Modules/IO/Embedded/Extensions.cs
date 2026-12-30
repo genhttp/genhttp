@@ -1,13 +1,14 @@
-﻿using System.Reflection;
+﻿using System.Diagnostics.CodeAnalysis;
+using System.Reflection;
 
 namespace GenHTTP.Modules.IO.Embedded;
 
 internal static class Extensions
 {
 
+    [UnconditionalSuppressMessage("SingleFile", "IL3000", Justification = "An empty location is handled")]
     internal static DateTime GetModificationDate(this Assembly assembly)
     {
-#pragma warning disable IL3000
         var location = assembly.Location;
 
         if (!string.IsNullOrEmpty(location))
@@ -18,7 +19,6 @@ internal static class Extensions
         }
 
         return DateTime.UtcNow;
-#pragma warning restore IL3000
     }
 
 }

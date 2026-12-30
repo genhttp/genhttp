@@ -22,6 +22,9 @@ internal sealed class OpenIdConfiguration
     public string? KeySetUrl { get; init; }
 }
 
+[JsonSerializable(typeof(OpenIdConfiguration))]
+internal sealed partial class OpenIdConfigurationContext : JsonSerializerContext;
+
 #endregion
 
 internal sealed class BearerAuthenticationConcern : IDocumentedConcern
@@ -163,7 +166,7 @@ internal sealed class BearerAuthenticationConcern : IDocumentedConcern
 
             var configResponse = await httpClient.GetStringAsync(configUrl);
 
-            var config = JsonSerializer.Deserialize<OpenIdConfiguration>(configResponse)
+            var config = JsonSerializer.Deserialize(configResponse, OpenIdConfigurationContext.Default.OpenIdConfiguration)
                 ?? throw new InvalidOperationException($"Unable to discover configuration via '{configUrl}'");
 
             var keyResponse = await httpClient.GetStringAsync(config.KeySetUrl);

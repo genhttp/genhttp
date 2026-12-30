@@ -83,6 +83,7 @@
     </Folder>
     <Folder Name="/Testing/">
         <Project Path="Testing\Acceptance\GenHTTP.Testing.Acceptance.csproj" />
+        <Project Path="Testing\NativeAot\GenHTTP.Testing.NativeAot.csproj" />
         <Project Path="Testing\Testing\GenHTTP.Testing.csproj" />
     </Folder>
 </Solution>

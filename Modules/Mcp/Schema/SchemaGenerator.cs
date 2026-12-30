@@ -42,7 +42,7 @@ internal static class SchemaGenerator
 
                 if (argument.DefaultValue != null)
                 {
-                    node["default"] = JsonSerializer.SerializeToNode(argument.DefaultValue, argument.Type, options);
+                    node["default"] = JsonSerializer.SerializeToNode(argument.DefaultValue, options.GetTypeInfo(argument.Type));
                 }
 
                 Constraints.Apply(node, Constraints.Find(argument.Parameter));

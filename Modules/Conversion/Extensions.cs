@@ -1,4 +1,6 @@
-﻿using GenHTTP.Api.Content;
+﻿using System.Diagnostics.CodeAnalysis;
+
+using GenHTTP.Api.Content;
 using GenHTTP.Api.Protocol;
 
 using GenHTTP.Modules.Conversion.Formatters;
@@ -15,6 +17,7 @@ public static class Extensions
     /// <param name="type">The target type to convert the value to</param>
     /// <param name="formatters">The formatting to be used to actually perform the conversion</param>
     /// <returns>The converted value</returns>
+    [UnconditionalSuppressMessage("Trimming", "IL2067", Justification = "Value types can always be created")]
     public static object? ConvertTo(this ByteString? value, Type type, FormatterRegistry formatters)
     {
         if (value is null || value.Value.Bytes.IsEmpty)

@@ -1,4 +1,6 @@
-﻿using GenHTTP.Api.Content;
+﻿using System.Diagnostics.CodeAnalysis;
+
+using GenHTTP.Api.Content;
 
 using GenHTTP.Modules.DependencyInjection.Basics;
 
@@ -14,12 +16,12 @@ public static class Dependent
     /// Allows the given class to be used as a regular concern with dependency injection enabled.
     /// </summary>
     /// <typeparam name="T">The class implementing the concern</typeparam>
-    public static IConcernBuilder Concern<T>() where T : class, IDependentConcern => new ConcernIntegrationBuilder<T>();
+    public static IConcernBuilder Concern<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] T>() where T : class, IDependentConcern => new ConcernIntegrationBuilder<T>();
 
     /// <summary>
     /// Allows the given class to be used as a regular handler with dependency injection enabled.
     /// </summary>
     /// <typeparam name="T">The class implementing the handler</typeparam>
-    public static IHandlerBuilder Handler<T>() where T : class, IDependentHandler => new HandlerIntegrationBuilder<T>();
+    public static IHandlerBuilder Handler<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] T>() where T : class, IDependentHandler => new HandlerIntegrationBuilder<T>();
 
 }

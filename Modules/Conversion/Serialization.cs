@@ -34,7 +34,9 @@ public static class Serialization
 
         if (RuntimeFeature.IsDynamicCodeSupported)
         {
+#pragma warning disable IL2026
             var xmlFormat = new XmlFormat();
+#pragma warning restore IL2026
 
             builder.Add(ContentType.ApplicationYaml, new YamlFormat())
                    .Add(ContentType.ApplicationXml, xmlFormat)

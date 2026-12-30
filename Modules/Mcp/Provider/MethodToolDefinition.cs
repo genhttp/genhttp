@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Reflection;
 
 using GenHTTP.Api.Protocol;
@@ -13,10 +14,10 @@ namespace GenHTTP.Modules.Mcp.Provider;
 /// </summary>
 /// <param name="Instance">Provides the instance to invoke the method on (null for static methods)</param>
 /// <param name="ActivatedType">The type to create an instance of, if not provided yet</param>
-internal sealed record MethodToolDefinition(string Name, string? Title, string Description, ToolHints? Hints, MethodInfo Method, Func<IRequest, ValueTask<object>>? Instance, Type? ActivatedType = null)
+internal sealed record MethodToolDefinition(string Name, string? Title, string Description, ToolHints? Hints, MethodInfo Method, Func<IRequest, ValueTask<object>>? Instance, [property: DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] [param: DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] Type? ActivatedType = null)
 {
 
-    internal static List<MethodToolDefinition> Discover(Type type, Func<IRequest, ValueTask<object>>? instance)
+    internal static List<MethodToolDefinition> Discover([DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicMethods | DynamicallyAccessedMemberTypes.PublicConstructors)] Type type, Func<IRequest, ValueTask<object>>? instance)
     {
         var methods = type.GetMethods(BindingFlags.Public | BindingFlags.Instance | BindingFlags.Static);
 

@@ -1,11 +1,13 @@
-﻿using GenHTTP.Api.Content;
+﻿using System.Diagnostics.CodeAnalysis;
+
+using GenHTTP.Api.Content;
 using GenHTTP.Api.Infrastructure;
 using GenHTTP.Api.Protocol;
 using GenHTTP.Modules.DependencyInjection.Infrastructure;
 
 namespace GenHTTP.Modules.DependencyInjection.Basics;
 
-internal sealed class ConcernIntegration<T> : IConcern where T : class, IDependentConcern
+internal sealed class ConcernIntegration<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.PublicConstructors)] T> : IConcern where T : class, IDependentConcern
 {
 
     #region Getters/Setters

@@ -1,4 +1,5 @@
-﻿using System.Reflection;
+﻿using System.Diagnostics.CodeAnalysis;
+using System.Reflection;
 using GenHTTP.Modules.Conversion.Formatters;
 
 namespace GenHTTP.Modules.Reflection;
@@ -37,6 +38,7 @@ public static class Extensions
 
     public static bool IsGenericallyVoid(this Type type) => type.GenericTypeArguments.Length == 1 && type.GenericTypeArguments[0] == VoidTaskResult;
 
+    [UnconditionalSuppressMessage("Trimming", "IL2070", Justification = "An interface that is referenced by the application will not be removed from its types")]
     public static bool IsAssignableToGenericType(this Type givenType, Type genericType)
     {
         var interfaceTypes = givenType.GetInterfaces();

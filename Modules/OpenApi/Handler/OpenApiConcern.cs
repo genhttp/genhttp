@@ -1,4 +1,6 @@
-﻿using GenHTTP.Api.Content;
+﻿using System.Runtime.CompilerServices;
+
+using GenHTTP.Api.Content;
 using GenHTTP.Api.Infrastructure;
 using GenHTTP.Api.Protocol;
 
@@ -117,6 +119,11 @@ public sealed class OpenApiConcern : IConcern
 
     private async ValueTask<ReturnDocument> DiscoverAsync(IRequest request, ApiDiscoveryRegistry registry)
     {
+        if (!RuntimeFeature.IsDynamicCodeSupported)
+        {
+            throw new ProviderException(ResponseStatus.NotImplemented, ApiDescription.DynamicCodeMessage);
+        }
+
         if (EnableCaching && _cached != null)
         {
             return _cached;

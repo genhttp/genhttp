@@ -22,6 +22,9 @@ dotnet test Testing/Acceptance/GenHTTP.Testing.Acceptance.csproj -f net11.0 \
 # Only one engine (Internal | Kestrel | Ioxide)
 TEST_ENGINE=Internal dotnet test Testing/Acceptance/GenHTTP.Testing.Acceptance.csproj -f net11.0
 
+# Smoke tests compiled with Native AOT (needs clang, or the C++ build tools on Windows)
+dotnet publish Testing/NativeAot/GenHTTP.Testing.NativeAot.csproj -f net11.0 -o aot && ./aot/GenHTTP.Testing.NativeAot
+
 cd Playground && dotnet run                                # minimal app on http://localhost:8080
 ```
 
@@ -47,6 +50,7 @@ cd Playground && dotnet run                                # minimal app on http
 | `Generators/`         | Roslyn source generators (e.g. `[MemoryView]` structs such as `ByteString`).                                                             |
 | `Testing/Testing`     | `GenHTTP.Testing` package (`TestHost`) for users and for our own tests.                                                                  |
 | `Testing/Acceptance`  | The test suite. Folder structure mirrors `API/`, `Engine/`, `Modules/`, `Adapters/`.                                                     |
+| `Testing/NativeAot`   | Console app that exercises the modules when compiled with Native AOT. Takes the engines to run as arguments.                             |
 | `Benchmarks/`         | BenchmarkDotNet micro-benchmarks.                                                                                                        |
 | `Packages/`           | Meta-package `.nuspec` files (`GenHTTP.Core`, `GenHTTP.Full`, and per-engine variants).                                                  |
 | `Playground/`         | A minimal app for manual checks. The samples for users are on the website (genhttp.org/samples).                                         |

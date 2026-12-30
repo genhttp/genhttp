@@ -1,4 +1,5 @@
 ﻿using System.Buffers;
+using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -18,7 +19,7 @@ public sealed class EventConnection : IEventConnection, IAsyncDisposable
 
     private static readonly ArrayPool<byte> Pool = ArrayPool<byte>.Shared;
 
-    private static readonly JsonSerializerOptions SerializationOptions = new()
+    private static readonly JsonSerializerOptions DefaultSerialization = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull,
@@ -49,6 +50,11 @@ public sealed class EventConnection : IEventConnection, IAsyncDisposable
     public bool Connected => _connected;
 
     public CancellationToken Aborted => _ended.Token;
+
+    /// <summary>
+    /// The options used to serialize data to JSON or null, if the default should be used.
+    /// </summary>
+    public JsonSerializerOptions? Serialization { get; init; }
 
     private FormatterRegistry Formatters { get; }
 
@@ -84,6 +90,8 @@ public sealed class EventConnection : IEventConnection, IAsyncDisposable
         return SendAsync($"{typeLine}{idLine}data: {data}{NL}{NL}");
     }
 
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "Uses the resolver of the given options, applications without reflection need to provide a source generated one")]
+    [UnconditionalSuppressMessage("AOT", "IL3050", Justification = "Uses the resolver of the given options, applications without reflection need to provide a source generated one")]
     public async ValueTask<bool> DataAsync<T>(T data, string? eventType = null, string? eventId = null)
     {
         if (data is null)
@@ -100,7 +108,7 @@ public sealed class EventConnection : IEventConnection, IAsyncDisposable
 
         var buffer = new MemoryStream();
 
-        await JsonSerializer.SerializeAsync(buffer, data, SerializationOptions);
+        await JsonSerializer.SerializeAsync(buffer, data, Serialization ?? DefaultSerialization);
 
         return await DataAsync(Encoding.GetString(buffer.ToArray()), eventType, eventId);
     }

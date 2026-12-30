@@ -1,3 +1,5 @@
+using System.Diagnostics.CodeAnalysis;
+
 using GenHTTP.Modules.DependencyInjection.Infrastructure;
 using GenHTTP.Modules.Mcp;
 using GenHTTP.Modules.Mcp.Provider;
@@ -15,6 +17,7 @@ public static class DependentTools
     /// the request, and services being injected into the parameters of tools.
     /// </summary>
     /// <param name="injectors">The injectors to be used in addition to dependency injection</param>
+    [UnconditionalSuppressMessage("Trimming", "IL2111", Justification = "The constructors are preserved when adding the type")]
     public static ToolsHandlerBuilder Create(InjectionRegistryBuilder? injectors = null)
     {
         var registry = injectors ?? Injection.Default();

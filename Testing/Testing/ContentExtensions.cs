@@ -1,4 +1,6 @@
-﻿using System.Net;
+﻿using System.Diagnostics.CodeAnalysis;
+using System.Net;
+
 using GenHTTP.Modules.Conversion;
 using GenHTTP.Modules.Protobuf;
 
@@ -25,7 +27,7 @@ public static class ContentExtensions
     /// This method supports all formats that ship with the GenHTTP framework (JSON, XML, form encoded, Protobuf)
     /// and falls back to JSON if the server does not indicate a content type.
     /// </remarks>
-    public static async ValueTask<T> GetContentAsync<T>(this HttpResponseMessage response) => await response.GetOptionalContentAsync<T>() ?? throw new InvalidOperationException("Server did not return a result");
+    public static async ValueTask<T> GetContentAsync<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] T>(this HttpResponseMessage response) => await response.GetOptionalContentAsync<T>() ?? throw new InvalidOperationException("Server did not return a result");
 
     /// <summary>
     /// Attempts to deserialize the payload of the HTTP response into the given type.
@@ -38,7 +40,7 @@ public static class ContentExtensions
     /// This method supports all formats that ship with the GenHTTP framework (JSON, XML, form encoded, Protobuf)
     /// and falls back to JSON if the server does not indicate a content type.
     /// </remarks>
-    public static async ValueTask<T?> GetOptionalContentAsync<T>(this HttpResponseMessage response)
+    public static async ValueTask<T?> GetOptionalContentAsync<[DynamicallyAccessedMembers(DynamicallyAccessedMemberTypes.All)] T>(this HttpResponseMessage response)
     {
         if (response.StatusCode == HttpStatusCode.NoContent)
         {

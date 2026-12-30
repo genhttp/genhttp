@@ -66,6 +66,8 @@ public sealed class JsonContent : PooledContent<JsonContent>, IResponseContent
 
     public ValueTask<ulong?> CalculateChecksumAsync() => new((ulong)Data.GetHashCode());
 
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "Uses the resolver of the given options, applications without reflection need to provide a source generated one")]
+    [UnconditionalSuppressMessage("AOT", "IL3050", Justification = "Uses the resolver of the given options, applications without reflection need to provide a source generated one")]
     public async ValueTask WriteAsync(Stream target, uint bufferSize)
     {
         await JsonSerializer.SerializeAsync(target, Data, Data.GetType(), SerializerOptions);

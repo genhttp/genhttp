@@ -36,6 +36,7 @@ public static class Extensions
     /// <param name="injectors">Optionally the injectors to be used by this service</param>
     /// <param name="serializers">Optionally the formats to be used by this service</param>
     /// <param name="formatters">Optionally the formatters to be used by this service</param>
+    [RequiresUnreferencedCode("The methods of the service might be removed by trimming. Pass its type instead (e.g. via AddService<T>()) or preserve its members.")]
     public static LayoutBuilder AddService(this LayoutBuilder layout, string path, object instance, IBuilder<InjectionRegistry>? injectors = null, IBuilder<SerializationRegistry>? serializers = null, IBuilder<FormatterRegistry>? formatters = null, ExecutionMode? mode = null) =>
         layout.Add(path, ServiceResource.From(instance).Configured(injectors, serializers, formatters, mode));
 

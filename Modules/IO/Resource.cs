@@ -25,6 +25,10 @@ public static class Resource
     /// with the given name and generates a resource from it.
     /// </summary>
     /// <param name="name">The name of the resource to search for (may be fully qualified or not, e.g. "File.txt")</param>
+    /// <remarks>
+    /// Not available in applications compiled with Native AOT for .NET 10. Pass the assembly instead,
+    /// e.g. <c>typeof(Program).Assembly</c>.
+    /// </remarks>
     public static EmbeddedResourceBuilder FromAssembly(string name) => new EmbeddedResourceBuilder().Path(name).Assembly(Assembly.GetCallingAssembly());
 
     /// <summary>

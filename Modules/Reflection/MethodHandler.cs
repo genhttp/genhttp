@@ -30,7 +30,7 @@ public sealed class MethodHandler : IHandler
 {
     private static readonly Dictionary<ByteString, object?> NoArguments = [];
 
-    private static readonly TemplateRenderer ErrorRenderer = Renderer.From(Resource.FromAssembly("CodeGenerationError.html").Build());
+    private static readonly TemplateRenderer ErrorRenderer = Renderer.From(Resource.FromAssembly(typeof(MethodHandler).Assembly, "CodeGenerationError.html").Build());
 
     private Func<object, Operation, IRequest, IHandler, MethodRegistry, RoutingMatch, RequestInterception, ValueTask<IResponse?>>? _compiledMethod;
 

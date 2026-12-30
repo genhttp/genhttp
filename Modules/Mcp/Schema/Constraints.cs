@@ -75,11 +75,23 @@ internal static class Constraints
                     break;
 
                 case AllowedValuesAttribute allowed:
-                    schema["enum"] = new JsonArray(allowed.Values.Select(v => JsonValue.Create(v)).ToArray<JsonNode?>());
+                    schema["enum"] = new JsonArray(allowed.Values.Select(ToNode).ToArray());
                     break;
             }
         }
     }
+
+    private static JsonNode? ToNode(object? value) => value switch
+    {
+        null => null,
+        string text => JsonValue.Create(text),
+        char character => JsonValue.Create(character),
+        bool flag => JsonValue.Create(flag),
+        ulong number => JsonValue.Create(number),
+        float number => JsonValue.Create(number),
+        double number => JsonValue.Create(number),
+        _ => JsonValue.Create(Convert.ToInt64(value, CultureInfo.InvariantCulture))
+    };
 
     private static void SetBound(JsonObject schema, string keyword, object? value)
     {
