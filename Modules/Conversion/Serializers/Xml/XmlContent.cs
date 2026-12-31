@@ -14,19 +14,27 @@ public sealed class XmlContent : PooledContent<XmlContent>, IResponseContent
     private static readonly object NoData = new();
 
     private object _data;
+    private XmlSerializer? _serializer;
 
     #region Initialization
 
     public XmlContent(object data)
     {
         _data = data;
+        _serializer = new XmlSerializer(data.GetType());
     }
 
-    internal static XmlContent Rent(object data)
+    private XmlContent()
     {
-        var content = FromPool(static () => new XmlContent(NoData));
+        _data = NoData;
+    }
+
+    internal static XmlContent Rent(object data, XmlSerializer serializer)
+    {
+        var content = FromPool(static () => new XmlContent());
 
         content._data = data;
+        content._serializer = serializer;
 
         return content;
     }
@@ -51,14 +59,16 @@ public sealed class XmlContent : PooledContent<XmlContent>, IResponseContent
     {
         var target = sink.Stream;
 
-        var serializer = new XmlSerializer(_data.GetType());
-
-        serializer.Serialize(target, _data);
+        _serializer!.Serialize(target, _data);
 
         return new ValueTask();
     }
 
-    protected override void Reset() => _data = NoData;
+    protected override void Reset()
+    {
+        _data = NoData;
+        _serializer = null;
+    }
 
     #endregion
 

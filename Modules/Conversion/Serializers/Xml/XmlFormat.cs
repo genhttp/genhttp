@@ -19,8 +19,10 @@ public sealed class XmlFormat : ISerializationFormat
 
     public ValueTask<IResponseBuilder> SerializeAsync(IRequest request, object response)
     {
+        var serializer = new XmlSerializer(response.GetType());
+
         var result = request.Respond()
-                            .Content(XmlContent.Rent(response));
+                            .Content(XmlContent.Rent(response, serializer));
 
         return new ValueTask<IResponseBuilder>(result);
     }
