@@ -77,6 +77,7 @@ public sealed class ResultTests
         var inline = Inline.Create()
                            .Get("task", object () => Task.FromResult("Hello Task!"))
                            .Get("value-task", object () => ValueTask.FromResult("Hello ValueTask!"))
+                           .Get("void", object () => Task.CompletedTask)
                            .Get("sync", object () => "Hello World!")
                            .ExecutionMode(ExecutionMode.Reflection);
 
@@ -84,7 +85,10 @@ public sealed class ResultTests
 
         using var task = await runner.GetResponseAsync("/task");
         using var valueTask = await runner.GetResponseAsync("/value-task");
+        using var nothing = await runner.GetResponseAsync("/void");
         using var sync = await runner.GetResponseAsync("/sync");
+
+        await nothing.AssertStatusAsync(HttpStatusCode.NoContent);
 
         Assert.AreEqual("\"Hello Task!\"", await task.GetContentAsync());
         Assert.AreEqual("\"Hello ValueTask!\"", await valueTask.GetContentAsync());

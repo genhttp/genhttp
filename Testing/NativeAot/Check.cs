@@ -23,6 +23,21 @@ internal static class Check
         }
     }
 
+    internal static void Throws<T>(Action action) where T : Exception
+    {
+        try
+        {
+            action();
+        }
+        catch (Exception e)
+        {
+            Equal(typeof(T), e.GetType());
+            return;
+        }
+
+        throw new InvalidOperationException($"Expected {typeof(T)} to be thrown");
+    }
+
     internal static async Task GetAsync(this TestHost host, string path, string expected, HttpStatusCode status = HttpStatusCode.OK, Action<HttpRequestMessage>? configure = null)
     {
         using var request = host.GetRequest(path);
@@ -37,6 +52,25 @@ internal static class Check
         request.Content = new StringContent(body, Encoding.UTF8, new MediaTypeHeaderValue(contentType));
 
         await host.SendAsync(request, expected, status, configure);
+    }
+
+    internal static async Task CompressedAsync(this TestHost host, string path, string algorithm)
+    {
+        using var request = host.GetRequest(path);
+
+        request.Headers.AcceptEncoding.Add(new(algorithm));
+
+        using var response = await host.GetResponseAsync(request);
+
+        Equal(HttpStatusCode.OK, response.StatusCode);
+        Equal(algorithm, response.Content.Headers.ContentEncoding.SingleOrDefault());
+
+        var content = await response.Content.ReadAsByteArrayAsync();
+
+        if (content.Length is 0 or > 1024)
+        {
+            throw new InvalidOperationException($"Expected compressed content but got {content.Length} bytes");
+        }
     }
 
     private static async Task SendAsync(this TestHost host, HttpRequestMessage request, string expected, HttpStatusCode status, Action<HttpRequestMessage>? configure)

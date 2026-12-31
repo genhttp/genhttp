@@ -36,7 +36,7 @@ internal static class OptimizedDelegate
         {
             code = CodeProvider.Generate(operation);
 
-#pragma warning disable IL2026
+#pragma warning disable IL2026 // still reported to applications that are trimmed without using Native AOT
             return DelegateProvider.Compile<T>(code, operation);
 #pragma warning restore IL2026
         }
@@ -76,6 +76,7 @@ internal static class OptimizedDelegate
         return Delegate.CreateDelegate(expectedType, del.Target, del.Method);
     }
 
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "Only checks whether the method exists")]
     private static bool IsRuntimeCompilationSupported()
     {
         if (!RuntimeFeature.IsDynamicCodeSupported)
@@ -112,9 +113,7 @@ internal static class OptimizedDelegate
             return false;
         }
         
-#pragma warning disable IL2026
         var assemblyLoadMethod = typeof(System.Reflection.Assembly).GetMethod("Load", new[] { typeof(byte[]) });
-#pragma warning restore IL2026
         
         if (assemblyLoadMethod == null)
         {

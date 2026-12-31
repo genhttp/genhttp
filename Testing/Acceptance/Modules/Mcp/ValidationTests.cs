@@ -19,8 +19,14 @@ public sealed class ValidationTests
 
     public sealed record TreeNode(string Name, [property: MaxLength(2)] List<TreeNode>? Children);
 
+    public enum Seniority { Junior, Senior, Lead }
+
     public sealed class SkillTools
     {
+
+        [Tool]
+        [Summary("Restricts the values of an enumeration")]
+        public string Promote([AllowedValues(Seniority.Senior, Seniority.Lead)] Seniority to) => to.ToString();
 
         [Tool]
         [Summary("Adds or changes skills")]
@@ -98,6 +104,22 @@ public sealed class ValidationTests
         Assert.AreEqual("""["level"]""", item["required"]!.ToJsonString());
         Assert.AreEqual(1, item["properties"]!["level"]!["minimum"]!.GetValue<int>());
         Assert.AreEqual(5, item["properties"]!["level"]!["maximum"]!.GetValue<int>());
+    }
+
+    [TestMethod]
+    public async Task TestAllowedEnumValuesAreDescribedByName()
+    {
+        await using var host = await RunAsync();
+
+        var to = (await GetSchemaAsync(host, "promote"))["properties"]!["to"]!;
+
+        Assert.AreEqual("""["Senior","Lead"]""", to["enum"]!.ToJsonString());
+
+        var accepted = await McpClient.Modern(host).CallAsync("promote", new JsonObject { ["to"] = "Lead" });
+        var rejected = await McpClient.Modern(host).CallAsync("promote", new JsonObject { ["to"] = "Junior" });
+
+        Assert.AreEqual("Lead", accepted.Text);
+        Assert.IsTrue(rejected.IsError);
     }
 
     [TestMethod]

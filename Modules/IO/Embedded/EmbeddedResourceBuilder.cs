@@ -18,6 +18,14 @@ public sealed class EmbeddedResourceBuilder : IResourceBuilder<EmbeddedResourceB
 
     #region Functionality
 
+    /// <summary>
+    /// Sets the assembly to read the resource from.
+    /// </summary>
+    /// <remarks>
+    /// Defaults to the assembly calling <see cref="Build" />, which cannot be determined
+    /// on .NET 10 if the application is compiled with Native AOT.
+    /// </remarks>
+    /// <param name="assembly">The assembly containing the resource</param>
     public EmbeddedResourceBuilder Assembly(Assembly assembly)
     {
         _assembly = assembly;

@@ -8,6 +8,7 @@ using YamlDotNet.Serialization;
 namespace GenHTTP.Modules.Conversion.Serializers.Yaml;
 
 [RequiresDynamicCode("YAML serialization needs to generate code at runtime.")]
+[RequiresUnreferencedCode("YAML serialization accesses the members of the serialized types via reflection.")]
 public sealed class YamlFormat : ISerializationFormat
 {
     private const int MaximumDepth = 32;

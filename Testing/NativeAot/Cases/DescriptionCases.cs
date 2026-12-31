@@ -1,7 +1,9 @@
 using System.ComponentModel.DataAnnotations;
+using System.Diagnostics.CodeAnalysis;
 using System.Net;
 using System.Text.Json;
 
+using GenHTTP.Api.Content;
 using GenHTTP.Api.Content.Documentation;
 
 using GenHTTP.Modules.ApiBrowsing;
@@ -21,11 +23,7 @@ internal static class DescriptionCases
     {
         suite.Add("OpenAPI", async engine =>
         {
-#pragma warning disable IL3050
-            var app = Layout.Create()
-                            .AddService<ServiceCases.BookService>("books", serializers: App.Serializers())
-                            .AddOpenApi();
-#pragma warning restore IL3050
+            var app = DescribeBooks();
 
             await using var host = await TestHost.RunAsync(app, engine: engine);
 
@@ -69,8 +67,16 @@ internal static class DescriptionCases
             await CallAsync(host, """{"jsonrpc":"2.0","id":2,"method":"tools/list"}""", "find_book");
             await CallAsync(host, """{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"find_book","arguments":{"id":4}}}""", "SPQR");
             await CallAsync(host, """{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"ping","arguments":{}}}""", "pong");
+
+            Check.Throws<InvalidOperationException>(() => Tools.Create().Add("ping", "Answers", () => "pong").Build());
         });
     }
+
+    [UnconditionalSuppressMessage("AOT", "IL3050", Justification = "The case expects the specification to be unavailable")]
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "The case expects the specification to be unavailable")]
+    private static IHandlerBuilder DescribeBooks() => Layout.Create()
+                                                            .AddService<ServiceCases.BookService>("books", serializers: App.Serializers())
+                                                            .AddOpenApi();
 
     private static Task CallAsync(TestHost host, string message, string expected) => host.SendAsync("/", HttpMethod.Post, message, "application/json", expected, configure: r =>
     {

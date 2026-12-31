@@ -122,6 +122,27 @@ internal static class ServiceCases
             }
         });
 
+        suite.Add("Functional: results declared as object", async engine =>
+        {
+            // generated code does not await such results
+            var app = Inline.Create()
+                            .Serializers(App.Serializers())
+                            .ExecutionMode(ExecutionMode.Reflection)
+                            .Get("/completed", object () => Task.CompletedTask)
+                            .Get("/void", object () => YieldAsync())
+                            .Get("/task", object () => Task.FromResult(Sample))
+                            .Get("/value-task", object () => ValueTask.FromResult(Sample))
+                            .Get("/value-task-struct", object () => ValueTask.FromResult(new Position(1, 2)));
+
+            await using var host = await TestHost.RunAsync(app, engine: engine);
+
+            await host.GetAsync("/completed", "", HttpStatusCode.NoContent);
+            await host.GetAsync("/void", "", HttpStatusCode.NoContent);
+            await host.GetAsync("/task", "SPQR");
+            await host.GetAsync("/value-task", "SPQR");
+            await host.GetAsync("/value-task-struct", """{"x":1,"y":2}""");
+        });
+
         suite.Add("Webservice", async engine =>
         {
             var app = Layout.Create()
@@ -157,6 +178,8 @@ internal static class ServiceCases
             await host.GetAsync("/", "nope");
         });
     }
+
+    private static async Task YieldAsync() => await Task.Yield();
 
     public sealed class BookService
     {

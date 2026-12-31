@@ -185,7 +185,8 @@ public sealed class ToolsHandlerBuilder : IHandlerBuilder<ToolsHandlerBuilder>
     /// and to describe their types to the client.
     /// </summary>
     /// <remarks>
-    /// Pass options with a source generated context to avoid reflection.
+    /// Pass options with a source generated context to avoid reflection. Applications compiled
+    /// with Native AOT always need to do so.
     /// </remarks>
     /// <param name="options">The serializer options to be used</param>
     public ToolsHandlerBuilder Serialization(JsonSerializerOptions options)
@@ -200,8 +201,8 @@ public sealed class ToolsHandlerBuilder : IHandlerBuilder<ToolsHandlerBuilder>
     /// <exception cref="InvalidOperationException">Thrown if a tool cannot be described to clients</exception>
     public IHandler Build()
     {
-        var options = _serialization != null ? McpSerialization.ForRuntime(_serialization) : McpSerialization.Default;
-        var schemaOptions = _serialization != null ? McpSerialization.ForSchema(options) : McpSerialization.DefaultSchema;
+        var options = McpSerialization.ForRuntime(_serialization ?? McpSerialization.CreateDefault());
+        var schemaOptions = McpSerialization.ForSchema(options);
 
         var names = new HashSet<string>(StringComparer.Ordinal);
 

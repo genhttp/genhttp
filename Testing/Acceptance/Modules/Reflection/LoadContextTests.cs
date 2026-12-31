@@ -54,7 +54,12 @@ public sealed class LoadContextTests
                                .Post((PluginItem item) => item)
                                .ExecutionMode(mode);
 
+            var undeclared = Inline.Create()
+                                   .Get(object () => Task.FromResult(new PluginItem { Name = "undeclared" }))
+                                   .ExecutionMode(ExecutionMode.Reflection);
+
             return Layout.Create()
+                         .Add("undeclared", undeclared)
                          .AddService<PluginService>("service", mode: mode)
                          .Add("inline", inline);
         }
@@ -175,6 +180,11 @@ public sealed class LoadContextTests
 
         await service.AssertStatusAsync(HttpStatusCode.OK);
         Assert.AreEqual("[{\"name\":\"service\"}]", await service.GetContentAsync());
+
+        using var undeclared = await host.GetResponseAsync("/undeclared/");
+
+        await undeclared.AssertStatusAsync(HttpStatusCode.OK);
+        Assert.AreEqual("{\"name\":\"undeclared\"}", await undeclared.GetContentAsync());
 
         var request = host.GetRequest("/inline/", HttpMethod.Post);
         request.Content = new StringContent("name: inline", null, "application/yaml");
