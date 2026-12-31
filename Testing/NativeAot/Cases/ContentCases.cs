@@ -63,9 +63,15 @@ internal static class ContentCases
                 await host.GetAsync("/assets/file.txt", text);
                 await host.GetAsync("/file/", text);
 
-                foreach (var algorithm in new[] { "gzip", "br", "zstd" })
+#if NET11_0_OR_GREATER
+                string[] algorithms = ["gzip", "br", "zstd"];
+#else
+                string[] algorithms = ["gzip", "br"];
+#endif
+
+                foreach (var algorithm in algorithms)
                 {
-                    await host.GetAsync("/assets/file.txt", "", configure: r => r.Headers.AcceptEncoding.Add(new(algorithm)));
+                    await host.CompressedAsync("/assets/file.txt", algorithm);
                 }
             }
             finally

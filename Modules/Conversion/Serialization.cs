@@ -34,13 +34,13 @@ public static class Serialization
 
         if (RuntimeFeature.IsDynamicCodeSupported)
         {
-#pragma warning disable IL2026
+#pragma warning disable IL2026 // still reported to applications that are trimmed without using Native AOT
             var xmlFormat = new XmlFormat();
-#pragma warning restore IL2026
 
             builder.Add(ContentType.ApplicationYaml, new YamlFormat())
                    .Add(ContentType.ApplicationXml, xmlFormat)
                    .Add(ContentType.TextXml, xmlFormat);
+#pragma warning restore IL2026
         }
 
         return builder;

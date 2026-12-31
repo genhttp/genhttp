@@ -17,6 +17,7 @@ public static class Extensions
     /// types of content: Layouts, Concerns, Functional Handlers, Webservices, Controllers.
     /// </remarks>
     [RequiresDynamicCode(ApiDescription.DynamicCodeMessage)]
+    [RequiresUnreferencedCode(ApiDescription.UnreferencedCodeMessage)]
     public static T AddOpenApi<T>(this T builder) where T : IHandlerBuilder<T>
         => builder.AddOpenApi(ApiDiscovery.Default());
 
@@ -26,6 +27,7 @@ public static class Extensions
     /// </summary>
     /// <param name="registry">The explorer registry to be used to analyze the handler chain</param>
     [RequiresDynamicCode(ApiDescription.DynamicCodeMessage)]
+    [RequiresUnreferencedCode(ApiDescription.UnreferencedCodeMessage)]
     public static T AddOpenApi<T>(this T builder, ApiDiscoveryRegistryBuilder registry) where T : IHandlerBuilder<T>
     {
         builder.Add(ApiDescription.With(registry));

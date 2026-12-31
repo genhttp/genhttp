@@ -1,6 +1,7 @@
 using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using System.Reflection;
+using System.Text.Json;
 using System.Text.Json.Nodes;
 
 namespace GenHTTP.Modules.Mcp.Schema;
@@ -35,7 +36,7 @@ internal static class Constraints
         return found;
     }
 
-    internal static void Apply(JsonObject schema, IEnumerable<ValidationAttribute> attributes)
+    internal static void Apply(JsonObject schema, IEnumerable<ValidationAttribute> attributes, JsonSerializerOptions options)
     {
         foreach (var attribute in attributes)
         {
@@ -75,13 +76,13 @@ internal static class Constraints
                     break;
 
                 case AllowedValuesAttribute allowed:
-                    schema["enum"] = new JsonArray(allowed.Values.Select(ToNode).ToArray());
+                    schema["enum"] = new JsonArray(allowed.Values.Select(v => ToNode(v, options)).ToArray());
                     break;
             }
         }
     }
 
-    private static JsonNode? ToNode(object? value) => value switch
+    private static JsonNode? ToNode(object? value, JsonSerializerOptions options) => value switch
     {
         null => null,
         string text => JsonValue.Create(text),
@@ -90,6 +91,7 @@ internal static class Constraints
         ulong number => JsonValue.Create(number),
         float number => JsonValue.Create(number),
         double number => JsonValue.Create(number),
+        Enum => JsonSerializer.SerializeToNode(value, options.GetTypeInfo(value.GetType())),
         _ => JsonValue.Create(Convert.ToInt64(value, CultureInfo.InvariantCulture))
     };
 

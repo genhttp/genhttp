@@ -45,7 +45,7 @@ internal static class SchemaGenerator
                     node["default"] = JsonSerializer.SerializeToNode(argument.DefaultValue, options.GetTypeInfo(argument.Type));
                 }
 
-                Constraints.Apply(node, Constraints.Find(argument.Parameter));
+                Constraints.Apply(node, Constraints.Find(argument.Parameter), options);
 
                 RelaxNullables(node);
             }
@@ -164,7 +164,7 @@ internal static class SchemaGenerator
 
         if (property != null)
         {
-            Constraints.Apply(node, Constraints.Find(property.AttributeProvider, property.AssociatedParameter?.AttributeProvider));
+            Constraints.Apply(node, Constraints.Find(property.AttributeProvider, property.AssociatedParameter?.AttributeProvider), context.TypeInfo.Options);
         }
 
         if (!node.ContainsKey("description"))

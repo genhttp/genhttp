@@ -12,12 +12,8 @@ internal static class McpSerialization
     /// <summary>
     /// Lenient when reading what a model sends (e.g. numbers as strings), compact when writing.
     /// </summary>
-    internal static JsonSerializerOptions Default { get; } = ForRuntime(CreateDefault());
-
-    internal static JsonSerializerOptions DefaultSchema { get; } = ForSchema(Default);
-
     [UnconditionalSuppressMessage("AOT", "IL3050", Justification = "Applications without dynamic code need to provide their own options")]
-    private static JsonSerializerOptions CreateDefault() => new(JsonSerializerDefaults.Web)
+    internal static JsonSerializerOptions CreateDefault() => new(JsonSerializerDefaults.Web)
     {
         RespectNullableAnnotations = true,
         RespectRequiredConstructorParameters = true,

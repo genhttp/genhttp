@@ -1,4 +1,5 @@
-﻿using System.Runtime.CompilerServices;
+﻿using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
 
 using GenHTTP.Api.Content;
 using GenHTTP.Api.Protocol;
@@ -26,6 +27,7 @@ public sealed class InspectionConcernBuilder : IConcernBuilder
         return new InspectionConcern(content, _serialization ?? GetDefaultSerialization());
     }
 
+    [UnconditionalSuppressMessage("Trimming", "IL2026", Justification = "The members of the model are preserved by its JSON context")]
     private static SerializationRegistry GetDefaultSerialization()
     {
         var options = JsonFormat.GetDefaultOptions();

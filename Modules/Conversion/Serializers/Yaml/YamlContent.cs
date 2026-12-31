@@ -9,6 +9,7 @@ using YamlDotNet.Serialization.NamingConventions;
 namespace GenHTTP.Modules.Conversion.Serializers.Yaml;
 
 [RequiresDynamicCode("YAML serialization needs to generate code at runtime.")]
+[RequiresUnreferencedCode("YAML serialization accesses the members of the serialized types via reflection.")]
 public sealed class YamlContent : PooledContent<YamlContent>, IResponseContent
 {
     private static readonly ISerializer DefaultSerializer = CreateSerializer();

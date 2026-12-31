@@ -27,7 +27,7 @@ public static class Extensions
                 return null;
             }
 
-            if (type == typeof(string))
+            if (!type.IsValueType)
             {
                 return null;
             }

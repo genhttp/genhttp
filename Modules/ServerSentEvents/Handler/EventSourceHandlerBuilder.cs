@@ -5,6 +5,7 @@ using GenHTTP.Api.Infrastructure;
 using GenHTTP.Api.Protocol;
 
 using GenHTTP.Modules.Conversion.Formatters;
+using GenHTTP.Modules.Conversion.Serializers.Json;
 
 using Conv = GenHTTP.Modules.Conversion;
 
@@ -50,12 +51,16 @@ public sealed class EventSourceHandlerBuilder : IHandlerBuilder<EventSourceHandl
     /// <remarks>
     /// Applications compiled with Native AOT need to pass options with a source generated
     /// resolver to send their own types. Events consist of a single line, so the
-    /// data is never indented.
+    /// data is never indented. The given options replace the default ones, which use camel case
+    /// and omit null values, so derive them from <see cref="JsonFormat.GetDefaultOptions" /> to keep this.
     /// </remarks>
     /// <param name="options">The serializer options to be used</param>
     /// <example>
     /// <code>
-    /// EventSource.Create().Serialization(new() { TypeInfoResolver = AppJsonContext.Default }).Generator(...);
+    /// var options = JsonFormat.GetDefaultOptions();
+    /// options.TypeInfoResolver = AppJsonContext.Default;
+    ///
+    /// EventSource.Create().Serialization(options).Generator(...);
     /// </code>
     /// </example>
     public EventSourceHandlerBuilder Serialization(JsonSerializerOptions options)

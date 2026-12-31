@@ -8,13 +8,15 @@
         <SonarQubeExclude>true</SonarQubeExclude>
 
         <PublishAot>true</PublishAot>
-        <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+        <!-- summaries for 3rd party assemblies, our own ones report the actual warnings -->
+        <WarningsNotAsErrors>$(WarningsNotAsErrors);IL2104;IL3053</WarningsNotAsErrors>
         <GenerateDocumentationFile>false</GenerateDocumentationFile>
 
     </PropertyGroup>
 
     <ItemGroup>
         <EmbeddedResource Include="Resources\**\*" />
+        <EmbeddedResource Include="..\Acceptance\Resources\Archives\*" Link="Resources\%(Filename)%(Extension)" />
     </ItemGroup>
 
     <ItemGroup>

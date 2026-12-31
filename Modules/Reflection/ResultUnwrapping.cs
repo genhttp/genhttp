@@ -14,6 +14,9 @@ public static class ResultUnwrapping
 
     private static readonly MethodInfo AwaitValueTaskMethod = new Func<object?, ValueTask<object?>>(AwaitValueTaskOf<object>).Method.GetGenericMethodDefinition();
 
+    // Weak, so types can be unloaded along with their AssemblyLoadContext
+    private static readonly ConditionalWeakTable<Type, Func<object?, ValueTask<object?>>> UndeclaredTypes = [];
+
     /// <summary>
     /// Creates a function that awaits the results of methods with the given return type.
     /// </summary>
@@ -58,7 +61,7 @@ public static class ResultUnwrapping
             }
         }
 
-        return AwaitUndeclared;
+        return MayHoldTask(returnType) ? AwaitUndeclared : Return;
     }
 
     [DynamicDependency(nameof(Task<>.Result), typeof(Task<>))]
@@ -127,11 +130,15 @@ public static class ResultUnwrapping
 
     private static async ValueTask<object?> AwaitValueTaskOf<T>(object? result) => (result != null) ? await (ValueTask<T>)result : null;
 
+    private static bool MayHoldTask(Type type) => type.IsInterface || type == typeof(object) || type == typeof(ValueType);
+
+    private static ValueTask<object?> Return(object? result) => new(result);
+
     private static ValueTask<object?> AwaitUndeclared(object? result)
     {
         if (result is Task or ValueTask || IsValueTaskOf(result))
         {
-            return For(result.GetType())(result);
+            return UndeclaredTypes.GetValue(result.GetType(), For)(result);
         }
 
         return new(result);

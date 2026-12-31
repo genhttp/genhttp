@@ -75,6 +75,19 @@ public sealed class ParameterTests
 
     [TestMethod]
     [MultiEngineFrameworkTest]
+    public async Task TestEmptyReferenceTypeIsNull(ServerEngine engine, ExecutionMode mode)
+    {
+        var inline = Inline.Create()
+                           .Get((IPAddress? ip) => (ip == null) ? "none" : "some")
+                           .ExecutionMode(mode);
+
+        await using var runner = await TestHost.RunAsync(inline, engine: engine);
+
+        await AssertContentAsync(runner, "/?ip=", "none");
+    }
+
+    [TestMethod]
+    [MultiEngineFrameworkTest]
     public async Task TestPathStringIsDecoded(ServerEngine engine, ExecutionMode mode)
     {
         var inline = Inline.Create()

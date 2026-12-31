@@ -11,8 +11,11 @@ public enum Genre { Fantasy, History }
 
 public sealed record Book(int Id, string Title, Genre? Genre = null);
 
+public readonly record struct Position(int X, int Y);
+
 [JsonSerializable(typeof(Book))]
 [JsonSerializable(typeof(List<Book>))]
+[JsonSerializable(typeof(Position))]
 public sealed partial class AppJsonContext : JsonSerializerContext;
 
 internal static class App
