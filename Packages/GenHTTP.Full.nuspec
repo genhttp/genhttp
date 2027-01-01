@@ -38,6 +38,7 @@
                 <dependency id="GenHTTP.Modules.ErrorHandling" version="11.5.0"/>
                 <dependency id="GenHTTP.Modules.Files" version="11.5.0"/>
                 <dependency id="GenHTTP.Modules.Functional" version="11.5.0"/>
+                <dependency id="GenHTTP.Modules.HealthChecks" version="11.5.0"/>
                 <dependency id="GenHTTP.Modules.I18n" version="11.5.0"/>
                 <dependency id="GenHTTP.Modules.Inspection" version="11.5.0"/>
                 <dependency id="GenHTTP.Modules.IO" version="11.5.0"/>

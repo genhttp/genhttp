@@ -18,6 +18,8 @@
 
         <ProjectReference Include="..\Functional\GenHTTP.Modules.Functional.csproj" />
 
+        <ProjectReference Include="..\HealthChecks\GenHTTP.Modules.HealthChecks.csproj" />
+
         <ProjectReference Include="..\Layouting\GenHTTP.Modules.Layouting.csproj" />
 
         <ProjectReference Include="..\Mcp\GenHTTP.Modules.Mcp.csproj" />
@@ -32,6 +34,7 @@
 
     <ItemGroup>
       <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="11.0.1" />
+      <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks" Version="11.0.1" />
     </ItemGroup>
 
     <ItemGroup>

@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <PropertyGroup>
+
+        <Description>Provides health and readiness check endpoints for Kubernetes and other orchestrators</Description>
+        <PackageTags>GenHTTP HTTP Webserver C# Module Health HealthChecks Readiness Liveness Kubernetes Probes</PackageTags>
+        <PackageReadmeFile>README.md</PackageReadmeFile>
+
+    </PropertyGroup>
+
+    <ItemGroup>
+
+        <ProjectReference Include="..\..\API\General\GenHTTP.Api.csproj" />
+
+        <ProjectReference Include="..\IO\GenHTTP.Modules.IO.csproj" />
+
+    </ItemGroup>
+
+    <ItemGroup>
+        <None Include="README.md" Pack="true" PackagePath="" />
+    </ItemGroup>
+
+</Project>
