@@ -80,6 +80,25 @@ public class SerializerTests
         Assert.AreEqual("{\"stringValue\":\"123\",\"intValue\":456}", await response.GetContentAsync());
     }
 
+    [TestMethod]
+    [MultiEngineFrameworkTest]
+    public async Task TestUnsupportedXmlType(ServerEngine engine, ExecutionMode mode)
+    {
+        var api = Inline.Create()
+                        .Get(() => new MyType("123", 456))
+                        .ExecutionMode(mode);
+
+        await using var host = await TestHost.RunAsync(api, engine: engine);
+
+        using var request = host.GetRequest();
+
+        request.Headers.Add("Accept", "application/xml");
+
+        using var response = await host.GetResponseAsync(request);
+
+        await response.AssertStatusAsync(HttpStatusCode.InternalServerError);
+    }
+
     #endregion
 
 }
