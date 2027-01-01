@@ -22,6 +22,28 @@ public static class Integration
     public static IServerHost AddDependencyInjection(this IServerHost host, IServiceProvider services) => host.Add(new InjectionConcernBuilder(services));
 
     /// <summary>
+    /// Adds health (<c>/healthz</c>) and readiness (<c>/ready</c>) check endpoints backed by the registered
+    /// <c>HealthCheckService</c>.
+    /// </summary>
+    /// <param name="host">The host to add health checks to</param>
+    /// <returns>The updated host</returns>
+    public static IServerHost AddDependentHealth(this IServerHost host) => host.Add(DependentHealth.Create());
+
+    /// <summary>
+    /// Adds configured health and readiness check endpoints backed by the registered
+    /// <c>HealthCheckService</c>.
+    /// </summary>
+    /// <param name="host">The host to add health checks to</param>
+    /// <param name="health">The health check builder to attach</param>
+    /// <returns>The updated host</returns>
+    public static IServerHost AddDependentHealth(this IServerHost host, DependentHealthConcernBuilder health)
+    {
+        ArgumentNullException.ThrowIfNull(health);
+
+        return host.Add(health);
+    }
+
+    /// <summary>
     /// Retrieves the service provider used to resolve dependencies from the given server instance.
     /// </summary>
     /// <param name="server">The server instance to obtain the service provider from</param>
