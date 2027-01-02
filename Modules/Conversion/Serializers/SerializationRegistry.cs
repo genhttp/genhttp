@@ -9,7 +9,10 @@ namespace GenHTTP.Modules.Conversion.Serializers;
 /// </summary>
 public sealed class SerializationRegistry
 {
+    private static readonly ByteString ApplicationType = new("application");
+
     private readonly ISerializationFormat? _defaultFormat;
+    private readonly Dictionary<ByteString, ISerializationFormat> _suffixFormats;
 
     #region Initialization
 
@@ -17,6 +20,43 @@ public sealed class SerializationRegistry
     {
         Formats = formats;
         _defaultFormat = GetFormat(defaultType);
+        _suffixFormats = BuildSuffixFormats(formats);
+    }
+
+    private static Dictionary<ByteString, ISerializationFormat> BuildSuffixFormats(Dictionary<ContentType, ISerializationFormat> formats)
+    {
+        var result = new Dictionary<ByteString, ISerializationFormat>();
+
+        foreach (var (contentType, format) in formats)
+        {
+            var span = contentType.Bytes.Span;
+            var slash = span.IndexOf((byte)'/');
+
+            if (slash <= 0 || slash == span.Length - 1)
+            {
+                continue;
+            }
+
+            var subtype = span[(slash + 1)..];
+
+            if (subtype.IndexOf((byte)'+') >= 0)
+            {
+                continue;
+            }
+
+            var suffix = new ByteString(contentType.Bytes.Slice(slash + 1));
+
+            if (new ByteString(contentType.Bytes[..slash]) == ApplicationType)
+            {
+                result[suffix] = format;
+            }
+            else
+            {
+                result.TryAdd(suffix, format);
+            }
+        }
+
+        return result;
     }
 
     #endregion
@@ -41,7 +81,9 @@ public sealed class SerializationRegistry
 
         if (contentType != null)
         {
-            return GetFormat(new ContentType(contentType.Value.Bytes).WithoutOptions());
+            var type = new ContentType(contentType.Value.Bytes).WithoutOptions();
+
+            return GetFormat(type) ?? GetSuffixFormat(type);
         }
 
         return _defaultFormat;
@@ -81,6 +123,28 @@ public sealed class SerializationRegistry
     }
 
     private ISerializationFormat? GetFormat(ContentType contentType) => Formats.GetValueOrDefault(contentType);
+
+    private ISerializationFormat? GetSuffixFormat(ContentType contentType)
+    {
+        var span = contentType.Bytes.Span;
+        var plus = span.LastIndexOf((byte)'+');
+
+        if (plus < 0 || plus == span.Length - 1)
+        {
+            return null;
+        }
+
+        var slash = span[..plus].IndexOf((byte)'/');
+
+        if (slash <= 0 || plus == slash + 1)
+        {
+            return null;
+        }
+
+        var suffix = new ByteString(contentType.Bytes.Slice(plus + 1));
+
+        return _suffixFormats.GetValueOrDefault(suffix);
+    }
 
     #endregion
 
